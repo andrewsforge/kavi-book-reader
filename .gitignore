@@ -1,0 +1,16 @@
+/target/
+/dist/
+/tmp/
+**/*.rs.bk
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+*.pem
+*.pk8
+android-signing.json
+/secrets/
+/kavi-reader-secrets/

@@ -1,0 +1,42 @@
+pdf.js vendored display build — provenance and integrity
+=========================================================
+
+Library:  pdf.js (Mozilla), package `pdfjs-dist`
+Version:  6.0.227  (pinned, do not float)
+License:  Apache-2.0 (see pdf.mjs / pdf.worker.mjs headers; cmaps/LICENSE,
+          standard_fonts/LICENSE_FOXIT, standard_fonts/LICENSE_LIBERATION)
+Build:    LEGACY ESM display build (transpiled for wider WebView support),
+          NOT the full `web/viewer.*` UI.
+
+Source tarball
+--------------
+URL:      https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.0.227.tgz
+SHA-256:  b627567486f3738b17794c3e0bf455849aa4770e7e326e2ee7b501392ffd32d6
+
+Vendored subset (only what the display core needs at runtime)
+-------------------------------------------------------------
+  pdf.mjs           <- package/legacy/build/pdf.mjs        (main display API)
+  pdf.worker.mjs    <- package/legacy/build/pdf.worker.mjs (parser worker)
+  cmaps/            <- package/cmaps/        (CJK CMaps, *.bcmap, cMapPacked=true)
+  standard_fonts/   <- package/standard_fonts/ (the 14 standard PDF fonts)
+
+The full package (web viewer, source maps, modern build, image_decoders) is
+intentionally NOT vendored.
+
+Integrity
+---------
+SHA256SUMS lists the SHA-256 of every vendored file (paths relative to this dir).
+Verify with:
+    ( cd crates/app/assets/pdfjs && sha256sum -c SHA256SUMS )
+
+Regenerate (same version, identical bytes)
+------------------------------------------
+    curl -sSLo /tmp/pdfjs.tgz \
+      https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.0.227.tgz
+    # verify the tarball hash above, then:
+    tar -xzf /tmp/pdfjs.tgz -C /tmp \
+      package/legacy/build/pdf.mjs package/legacy/build/pdf.worker.mjs \
+      package/cmaps package/standard_fonts
+    # copy pdf.mjs, pdf.worker.mjs, cmaps/, standard_fonts/ here, then:
+    find . -type f ! -name SHA256SUMS ! -name PROVENANCE.txt | sort \
+      | xargs sha256sum > SHA256SUMS

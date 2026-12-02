@@ -1,0 +1,15 @@
+# kavi-reader — monorepo.
+# Home of ebook-engine (a universal ebook reading engine we publish to crates.io)
+# and, later, the reader application itself.
+[workspace]
+resolver = "2"
+members = ["crates/ebook-engine", "crates/app"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Avacana Dhatu Team"]
+
+# Keep byte-search SIMD primitives inlined in the interactive debug reader.
+[profile.dev.package.memchr]
+opt-level = 3

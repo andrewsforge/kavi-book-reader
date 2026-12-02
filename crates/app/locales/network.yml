@@ -1,0 +1,62 @@
+_version: 2
+
+net_open.offline:
+  en: No network connection. Connect to a network and try again.
+  ru: Нет подключения к сети. Подключитесь к сети и попробуйте ещё раз.
+net_open.timeout:
+  en: The book could not be opened within 10 seconds. Try again later.
+  ru: Не удалось открыть книгу за 10 секунд. Попробуйте ещё раз позже.
+net_open.access:
+  en: Library access was denied. Check the account and access permissions.
+  ru: Нет доступа к библиотеке. Проверьте учётную запись и права доступа.
+net_open.file_missing:
+  en: The book was not found in the library. Refresh the book list.
+  ru: Книга не найдена в библиотеке. Обновите список книг.
+net_open.resolve:
+  en: The library server could not be located. Check its address and network access.
+  ru: Не удалось найти сервер библиотеки. Проверьте его адрес и подключение к сети.
+net_open.library:
+  en: The network library is unavailable. Check the server and shared folder.
+  ru: Сетевая библиотека недоступна. Проверьте сервер и общую папку.
+net_open.failed:
+  en: The book could not be opened. Try again.
+  ru: Не удалось открыть книгу. Попробуйте ещё раз.
+calibre.delete.warning:
+  en: The book and all its formats will be removed from the server library.
+  ru: Книга и все её форматы будут удалены из библиотеки на сервере.
+calibre.delete.denied:
+  en: The server did not allow this account to delete the book. Check its write permissions.
+  ru: Сервер не разрешил этой учётной записи удалить книгу. Проверьте её права на запись.
+calibre.delete.pending:
+  en: Pending deletion result
+  ru: Незавершённое удаление
+calibre.delete.unknown:
+  en: The server did not confirm the result. Saved reading data is unchanged. Check the result before deciding what to do next.
+  ru: Сервер не подтвердил результат. Данные чтения сохранены. Проверьте результат перед дальнейшими действиями.
+calibre.delete.confirmed:
+  en: The server confirmed deletion. Only this book's saved reading data still needs cleanup; no deletion request will be sent again.
+  ru: Сервер подтвердил удаление. Осталось очистить данные чтения этой книги; повторного запроса на удаление не будет.
+calibre.delete.check:
+  en: Check result
+  ru: Проверить результат
+calibre.delete.retry_cleanup:
+  en: Retry cleanup
+  ru: Повторить очистку
+calibre.delete.checking:
+  en: Checking the book…
+  ru: Проверка книги…
+calibre.delete.present:
+  en: The book is currently available. Delete starts a new attempt with your confirmation.
+  ru: Книга сейчас доступна. Кнопка «Удалить» начнёт новую попытку с вашим подтверждением.
+calibre.delete.recovery:
+  en: Restoring the saved result of a previous deletion. No server deletion request is being sent.
+  ru: Восстанавливаем сохранённый результат предыдущего удаления. Запрос на удаление серверу не отправляется.
+calibre.delete.recovery_failed:
+  en: Saved deletion results could not be read or cleared. Retry when local storage is available.
+  ru: Не удалось прочитать или очистить сохранённые результаты удаления. Повторите, когда локальное хранилище будет доступно.
+calibre.delete.storage_failed:
+  en: The deletion could not be saved locally. No new deletion request was sent. Check device storage and try again.
+  ru: Не удалось сохранить удаление на устройстве. Новый запрос на удаление не отправлен. Проверьте хранилище устройства и повторите.
+calibre.delete.cleanup_failed:
+  en: The server confirmed deletion, but local reading data could not be cleared. Retry cleanup.
+  ru: Сервер подтвердил удаление, но очистить локальные данные чтения не удалось. Повторите очистку.

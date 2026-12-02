@@ -1,0 +1,64 @@
+[package]
+name = "kavi-reader-app"
+version = "0.10.1"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "kavi-reader — a cross-platform Dioxus ebook reader (front end for ebook-engine)."
+keywords = ["ebook", "reader", "epub", "fb2", "pdf"]
+categories = ["gui", "text-processing"]
+
+[dependencies]
+ebook-engine = { path = "../ebook-engine" }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "=1.0.150"
+redb = "2"
+dirs = "5"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+keyring = { version = "3.6", features = ["sync-secret-service", "apple-native", "windows-native"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+tracing = { version = "0.1", optional = true }
+tracing-subscriber = { version = "0.3", optional = true, features = ["env-filter"] }
+smb = "0.11.2"
+futures-util = "0.3.32"
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls"] }
+percent-encoding = "=2.3.2"
+html5ever = "=0.29.1"
+http-auth = "=0.1.10"
+include_dir = "0.7"
+# OS-provided system font listing (cross-platform, pure Rust): knows the
+# platform paths itself (incl. Android /system/fonts) + loading of a user
+# folder. Without the fontconfig feature — Android has none (it scans dirs itself).
+fontdb = { version = "0.23", default-features = false, features = ["std", "fs", "memmap", "fontconfig"] }
+ttf-parser = "=0.25.1"
+sha2 = "=0.10.9"
+# i18n: translations are embedded into the binary at compile time (works on the
+# Android cdylib, where there is no default filesystem access for runtime files).
+rust-i18n = "3"
+# Cross-platform system-language detection (Linux/macOS/Windows/Android/iOS) —
+# no manual per-OS hacks.
+sys-locale = "0.3"
+
+# Desktop: webview renderer + native file dialogs.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+dioxus = { version = "0.7", features = ["desktop"] }
+rfd = "0.15"
+
+# Mobile OSes: mobile renderer; no file dialogs (the library is a separate plan).
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+dioxus = { version = "0.7", features = ["mobile"] }
+
+# Android: JNI access to the Activity (screen orientation, app data directory).
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+
+[features]
+# trace logs only in a debug build. Double feature flag in the code:
+# all(debug_assertions, feature = "trace_logs"). Full traces compile out of release.
+trace_logs = ["dep:tracing", "dep:tracing-subscriber", "ebook-engine/trace_logs"]
+
+# Coarse file metrics for explicit optimized profiling builds; off for distribution.
+perf_metrics = []

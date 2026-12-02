@@ -1,0 +1,44 @@
+# cargo-deny configuration.
+# The project is open source (MIT OR Apache-2.0), so all permissive licenses and
+# per-file weak copyleft (MPL-2.0) are allowed in the tree. Only strong ("viral")
+# copyleft — GPL/LGPL/AGPL — remains forbidden: it would make the resulting code
+# GPL-bound and break the permissive publication of ebook-engine on crates.io.
+# Run: `cargo deny check licenses`
+
+[licenses]
+allow = [
+    # Permissive
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "0BSD",
+    "BSL-1.0",
+    "Zlib",
+    "Unicode-3.0",
+    # Mozilla trust-anchor data bundled by the Calibre HTTPS client.
+    "CDLA-Permissive-2.0",
+    "NCSA",
+    # Public-domain equivalents
+    "Unlicense",
+    "CC0-1.0",
+    # Per-file weak copyleft (safe for a permissive result)
+    "MPL-2.0",
+]
+confidence-threshold = 0.9
+# Some licenses in allow are kept in reserve — they may be absent from the current
+# tree. We don't treat that as grounds for a warning.
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "allow"
+
+[advisories]
+version = 2
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

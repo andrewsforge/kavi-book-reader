@@ -1,0 +1,922 @@
+_version: 2
+
+pdf_view.title:
+  en: PDF view — this book
+  ru: Вид PDF — эта книга
+pdf_view.fit:
+  en: Fit
+  ru: Вписывание
+pdf_view.full:
+  en: Full page
+  ru: Страница целиком
+pdf_view.content:
+  en: Fit content
+  ru: Вписать содержимое
+pdf_view.hint:
+  en: Remembered for this book. Content fits without stretching; your screen margins remain.
+  ru: Запоминается для этой книги. Содержимое вписывается без растяжения; ваши отступы от краёв экрана сохраняются.
+pdf_view.unavailable:
+  en: The PDF could not finish opening. Open the book again to change its view.
+  ru: Не удалось завершить открытие PDF. Откройте книгу снова, чтобы изменить её вид.
+pdf_view.loading:
+  en: Opening this book's PDF view…
+  ru: Открывается PDF этой книги…
+pdf_view.load_failed:
+  en: Could not load the saved PDF view. Full page is active; choose a view to replace the saved choice, or retry loading it.
+  ru: Не удалось загрузить сохранённый вид PDF. Активна страница целиком; выберите вид для замены сохранённого выбора или повторите его загрузку.
+pdf_view.retry:
+  en: Retry
+  ru: Повторить
+
+# UI strings, keyed by area. Each key carries every supported translation.
+# First language batch: English (en) and Russian (ru); more added later.
+
+# ── Welcome / loading screen ──
+welcome.loading:
+  en: Loading
+  ru: Загружается
+welcome.error:
+  en: Couldn't open the book
+  ru: Не удалось открыть книгу
+welcome.ok:
+  en: OK
+  ru: ОК
+persistence.save_failed:
+  en: Could not save reading data. You can continue reading, but recent changes may be lost after closing the app.
+  ru: Не удалось сохранить данные чтения. Можно продолжать читать, но последние изменения могут потеряться после закрытия приложения.
+reader.layout_failed:
+  en: Could not finish laying out the book.
+  ru: Не удалось завершить разбивку книги на страницы.
+reader.layout_retry:
+  en: Try again
+  ru: Повторить
+image.preview:
+  en: Image preview
+  ru: Просмотр изображения
+image.close:
+  en: Close image preview
+  ru: Закрыть изображение
+image.error:
+  en: The image could not be loaded.
+  ru: Не удалось загрузить изображение.
+image.backdrop:
+  en: Image backing
+  ru: Подложка изображения
+image.backdrop_auto:
+  en: Auto
+  ru: Авто
+image.backdrop_book:
+  en: Book
+  ru: Как в книге
+image.backdrop_light:
+  en: Light
+  ru: Светлый
+image.backdrop_dark:
+  en: Dark
+  ru: Тёмный
+error.pdf_encrypted:
+  en: This PDF is password-protected.
+  ru: Этот PDF защищён паролем.
+error.pdf_corrupt:
+  en: This PDF is corrupt or invalid.
+  ru: Этот PDF повреждён или имеет неверный формат.
+error.pdf_unknown:
+  en: This PDF could not be opened.
+  ru: Не удалось открыть этот PDF.
+pdf.no_text_notice:
+  en: This PDF has no selectable text.
+  ru: В этом PDF нет выделяемого текста.
+
+# ── Library screen ──
+lib.title:
+  en: Library
+  ru: Библиотека
+lib.empty:
+  en: Library is empty.
+  ru: Библиотека пуста.
+lib.recent_empty:
+  en: You haven't opened anything yet.
+  ru: Вы ещё ничего не открывали.
+lib.no_author:
+  en: No author
+  ru: Без автора
+lib.scanning:
+  en: Scanning the library…
+  ru: Сканирование библиотеки…
+lib.sort.title:
+  en: Title
+  ru: Название
+lib.sort.author:
+  en: Author
+  ru: Автор
+lib.sort.folders:
+  en: Folders
+  ru: Папки
+lib.sort.recent:
+  en: Read
+  ru: Прочитано
+lib.refresh:
+  en: Refresh
+  ru: Обновить
+lib.close:
+  en: Close
+  ru: Закрыть
+lib.delete.action:
+  en: Delete book
+  ru: Удалить книгу
+lib.delete.title:
+  en: Delete this book?
+  ru: Удалить эту книгу?
+lib.delete.warning:
+  en: The original file will be permanently deleted, including from its SMB share. This cannot be undone.
+  ru: Исходный файл будет удалён безвозвратно, в том числе с SMB-сервера. Отменить удаление нельзя.
+lib.delete.gone:
+  en: The original file is already gone. Retry clears only its saved records.
+  ru: Исходного файла уже нет. Повторная попытка очищает только его сохранённые записи.
+lib.delete.confirm:
+  en: Delete
+  ru: Удалить
+lib.delete.cancel:
+  en: Cancel
+  ru: Отмена
+lib.delete.retry:
+  en: Retry
+  ru: Повторить
+lib.delete.checking:
+  en: Checking the file…
+  ru: Проверка файла…
+lib.delete.busy:
+  en: Deleting the book…
+  ru: Удаление книги…
+lib.delete.invalid:
+  en: This file cannot be safely deleted from a configured library.
+  ru: Этот файл нельзя безопасно удалить из настроенной библиотеки.
+lib.delete.changed:
+  en: The file has changed. Cancel and refresh its library before deleting it.
+  ru: Файл изменился. Отмените действие и обновите его библиотеку перед удалением.
+lib.delete.scanning:
+  en: A library containing this file is being scanned. Wait for it to finish.
+  ru: Сканируется библиотека, содержащая этот файл. Дождитесь завершения.
+lib.delete.source_failed:
+  en: Could not delete the file. Check access permissions and the connection, then retry.
+  ru: Не удалось удалить файл. Проверьте права доступа и соединение, затем повторите.
+lib.delete.cleanup_failed:
+  en: The file is gone, but its saved records could not be cleared. Retry cleanup.
+  ru: Файла уже нет, но очистить сохранённые записи не удалось. Повторите очистку.
+lib.delete.catalog_failed:
+  en: Could not access the book catalog. The file has not been deleted. Retry when storage is available.
+  ru: Не удалось получить доступ к каталогу книг. Файл не удалён. Повторите, когда хранилище будет доступно.
+lib.delete.uncertain:
+  en: The server did not confirm deletion. Retry to verify the captured file; its records have not been removed.
+  ru: Сервер не подтвердил удаление. Повторите для проверки выбранного файла; его записи пока не удалены.
+lib.up:
+  en: Up
+  ru: вверх
+lib.offline:
+  en: offline
+  ru: офлайн
+lib.scan.walk:
+  en: Finding books
+  ru: Поиск книг
+lib.scan.meta:
+  en: Descriptions
+  ru: Описания книг
+lib.scan.covers:
+  en: Covers
+  ru: Обложки книг
+
+# ── Reader quick-settings panel (tooltips) ──
+menu.toc:
+  en: Contents
+  ru: Оглавление
+menu.scroll:
+  en: Scroll
+  ru: Свиток
+menu.paged:
+  en: Pages
+  ru: Страницы
+menu.one_page:
+  en: One page
+  ru: Одна страница
+menu.spread:
+  en: Spread
+  ru: Разворот
+menu.prev:
+  en: Back
+  ru: Назад
+menu.next:
+  en: Forward
+  ru: Вперёд
+menu.font_smaller:
+  en: Smaller font
+  ru: Меньше шрифт
+menu.font_larger:
+  en: Larger font
+  ru: Больше шрифт
+menu.settings:
+  en: Settings
+  ru: Настройки
+menu.rotate:
+  en: Rotate interface 90° clockwise
+  ru: Повернуть интерфейс на 90° по часовой стрелке
+menu.libraries:
+  en: Libraries
+  ru: Библиотеки
+menu.close_book:
+  en: Close Book
+  ru: Закрыть книгу
+
+# ── PDF search ──
+search.button:
+  en: Search
+  ru: Поиск
+search.placeholder:
+  en: Search in PDF
+  ru: Поиск в PDF
+search.run:
+  en: Find
+  ru: Найти
+search.prev:
+  en: Previous match
+  ru: Предыдущее совпадение
+search.next:
+  en: Next match
+  ru: Следующее совпадение
+search.close:
+  en: Close search
+  ru: Закрыть поиск
+search.searching:
+  en: Searching…
+  ru: Ищу…
+search.none:
+  en: No matches
+  ru: Нет совпадений
+
+# ── Settings panel ──
+settings.title:
+  en: Settings
+  ru: Настройки
+settings.reset:
+  en: Reset global
+  ru: Сбросить общие
+settings.global_controls:
+  en: Application and device settings — always global
+  ru: Настройки приложения и устройства — всегда общие
+book_backdrop.title:
+  en: Book reading settings
+  ru: Настройки чтения книги
+book_backdrop.scope:
+  en: Apply changes to
+  ru: Применять изменения к
+book_backdrop.global:
+  en: Global defaults
+  ru: Общим настройкам
+book_backdrop.book:
+  en: This book
+  ru: Этой книге
+book_backdrop.book_hint:
+  en: Edited reading settings below are saved only for this book.
+  ru: Изменённые настройки чтения ниже сохраняются только для этой книги.
+book_backdrop.global_hint:
+  en: These defaults apply to reading settings without a book override.
+  ru: Эти значения применяются к настройкам чтения без индивидуального значения для книги.
+book_backdrop.inherit:
+  en: Use global reading settings for this book
+  ru: Использовать общие настройки чтения для этой книги
+book_backdrop.loading:
+  en: Loading this book's reading settings…
+  ru: Загружаются настройки чтения книги…
+book_backdrop.load_failed:
+  en: Cannot load this book's reading settings. Book-scoped changes are disabled.
+  ru: Не удалось загрузить настройки чтения книги. Индивидуальное изменение отключено.
+book_backdrop.retry:
+  en: Retry
+  ru: Повторить
+book_backdrop.select_image:
+  en: Select backdrop image
+  ru: Выбрать изображение подложки
+book_backdrop.delete_image:
+  en: Delete image from the shared gallery
+  ru: Удалить изображение из общей галереи
+book_backdrop.import_failed:
+  en: Could not import the background image.
+  ru: Не удалось добавить изображение подложки.
+settings.done:
+  en: Done
+  ru: Готово
+settings.group.display:
+  en: Display
+  ru: Отображение
+settings.group.font_size:
+  en: Font size
+  ru: Размеры шрифта
+settings.group.fonts:
+  en: Fonts
+  ru: Шрифты
+settings.group.margins:
+  en: Margins (px)
+  ru: Поля (px)
+settings.group.colors:
+  en: Colors
+  ru: Цвета
+settings.group.bg_image:
+  en: Background image
+  ru: Подложка фона
+settings.format:
+  en: Format
+  ru: Формат
+settings.scroll:
+  en: Scroll
+  ru: Свиток
+settings.paged:
+  en: Pages
+  ru: Страницы
+settings.columns:
+  en: Columns
+  ru: Колонки
+settings.one:
+  en: One
+  ru: Одна
+settings.two:
+  en: Two
+  ru: Две
+anim.title:
+  en: Page turn
+  ru: Перелистывание
+anim.mode:
+  en: Mode
+  ru: Режим
+anim.mode.instant:
+  en: Instant
+  ru: Мгновенно
+anim.mode.slide:
+  en: Slide
+  ru: Сдвиг
+anim.mode.curl:
+  en: Page flip
+  ru: Перелистывание
+settings.ui_theme:
+  en: Interface theme
+  ru: Тема интерфейса
+settings.book_theme:
+  en: Book theme
+  ru: Тема книги
+settings.light:
+  en: Light
+  ru: Светлая
+settings.dark:
+  en: Dark
+  ru: Тёмная
+settings.screen_timeout:
+  en: Screen timeout
+  ru: Таймаут экрана
+settings.unit.min:
+  en: " min"
+  ru: " мин"
+settings.size.body:
+  en: Body
+  ru: Основной
+settings.size.heading:
+  en: Headings
+  ru: Заголовки
+settings.size.verse:
+  en: Verse
+  ru: Стихи
+settings.size.note:
+  en: Footnotes
+  ru: Сноски
+settings.size.header:
+  en: Top bar
+  ru: Верхняя панель
+settings.line_height:
+  en: Line spacing
+  ru: Межстрочный
+settings.note_line_height:
+  en: Footnote line spacing
+  ru: Межстрочный интервал сносок
+settings.margin.left:
+  en: Left
+  ru: Слева
+settings.margin.right:
+  en: Right
+  ru: Справа
+settings.margin.top:
+  en: Top
+  ru: Сверху
+settings.margin.bottom:
+  en: Bottom
+  ru: Снизу
+settings.margin.gutter:
+  en: Gutter
+  ru: Интервал
+settings.color.bg:
+  en: Background color
+  ru: Цвет фона
+settings.color.header:
+  en: Top bar
+  ru: Верхняя панель
+settings.color.note:
+  en: Footnotes
+  ru: Сноски
+settings.color.divider:
+  en: Divider lines
+  ru: Линии разделения
+settings.bg_image:
+  en: Image
+  ru: Картинка
+settings.no_image:
+  en: No image
+  ru: Без картинки
+settings.images_filter:
+  en: Images
+  ru: Изображения
+settings.add:
+  en: Add…
+  ru: Добавить…
+settings.orientation:
+  en: Orientation
+  ru: Ориентация
+settings.orient.portrait:
+  en: Portrait
+  ru: Вертикальная
+settings.orient.landscape:
+  en: Landscape
+  ru: Горизонтальная
+settings.orient.auto:
+  en: Auto
+  ru: Авто
+
+# ── Settings: language ──
+settings.language:
+  en: Language
+  ru: Язык
+settings.language.auto:
+  en: Auto
+  ru: Авто
+settings.language.ru:
+  en: Russian
+  ru: Русский
+settings.language.en:
+  en: English
+  ru: English
+
+# ── Table of contents ──
+toc.title:
+  en: Contents
+  ru: Оглавление
+toc.empty:
+  en: No table of contents
+  ru: Оглавление отсутствует
+
+# ── Book titles / errors ──
+common.untitled:
+  en: Untitled
+  ru: без названия
+error.title:
+  en: Error
+  ru: Ошибка
+error.relaunch:
+  en: Couldn't start. Please relaunch the app.
+  ru: Не удалось запустить. Перезапустите приложение.
+error.parser_crash:
+  en: The book parser crashed
+  ru: Парсер книги аварийно завершился
+error.remote_uncached:
+  en: Remote book isn't cached — open it from the library.
+  ru: Удалённая книга вне кеша — откройте её из библиотеки.
+error.open_failed:
+  en: "Couldn't open the book:"
+  ru: "Не удалось открыть книгу:"
+error.read_failed:
+  en: "File not read:"
+  ru: "Файл не прочитан:"
+error.no_network:
+  en: "Book unavailable (no network?):"
+  ru: "Книга недоступна (нет сети?):"
+error.not_downloaded:
+  en: "Book not downloaded:"
+  ru: "Книга не скачана:"
+error.demo_parse:
+  en: "Demo book didn't parse:"
+  ru: "Демо-книга не разобрана:"
+
+# ── Font presets ──
+font.catalog_loading:
+  en: Loading available fonts…
+  ru: Загружаем доступные шрифты…
+font.catalog_failed:
+  en: Could not load the font catalog. Check your fonts folder and restart the app.
+  ru: Не удалось загрузить каталог шрифтов. Проверьте папку шрифтов и перезапустите приложение.
+font.source.user:
+  en: User
+  ru: Пользовательский
+font.source.system:
+  en: System
+  ru: Системный
+font.source.bundled:
+  en: Bundled
+  ru: Встроенный
+font.no_regular:
+  en: No regular face — closest available style
+  ru: Нет обычного начертания — ближайшее доступное
+font.unavailable:
+  en: Unavailable — using fallback
+  ru: Недоступен — используется замена
+font.saved:
+  en: Saved font
+  ru: Сохранённый шрифт
+font.sample:
+  en: The book opens a new world.
+  ru: Книга открывает новый мир.
+font.preset.serif:
+  en: Serif
+  ru: С засечками
+font.preset.sans:
+  en: Sans-serif
+  ru: Без засечек
+font.preset.mono:
+  en: Monospace
+  ru: Моноширинный
+
+# ── SMB backend messages ──
+smb.err.no_share_listing:
+  en: server doesn't support share listing — enter the share name manually
+  ru: сервер не поддерживает листинг шар — введите имя шары вручную
+
+# ── Common buttons / states ──
+common.cancel:
+  en: Cancel
+  ru: Отмена
+common.save:
+  en: Save
+  ru: Сохранить
+common.add:
+  en: Add
+  ru: Добавить
+common.close:
+  en: Close
+  ru: Закрыть
+common.loading:
+  en: Loading…
+  ru: Загрузка…
+common.empty:
+  en: Empty
+  ru: Пусто
+
+# ── Libraries management (settings) ──
+calibre.untitled:
+  en: "Untitled"
+  ru: "Без названия"
+calibre.root_books:
+  en: "Books without tags are shown here. Tag counts include only books with that exact tag."
+  ru: "Здесь показаны книги без тегов. Числа у тегов учитывают только книги с этим точным тегом."
+calibre.direct_books:
+  en: "Books with this exact tag. Nested tags are listed separately."
+  ru: "Книги с этим точным тегом. Вложенные теги показаны отдельно."
+calibre.unsupported_format:
+  en: "unsupported"
+  ru: "не поддерживается"
+calibre.container_check:
+  en: "archive check required"
+  ru: "нужна проверка архива"
+calibre.retry:
+  en: "Retry"
+  ru: "Повторить"
+calibre.open_pending:
+  en: "Opening books from Calibre is not available yet."
+  ru: "Открытие книг из Calibre пока недоступно."
+calibre.choose_format:
+  en: "Choose a book format"
+  ru: "Выберите формат книги"
+calibre.read:
+  en: "Read"
+  ru: "Читать"
+calibre.book:
+  en: "Calibre book"
+  ru: "Книга из Calibre"
+calibre.access_check:
+  en: "Checking current access…"
+  ru: "Проверяем текущий доступ…"
+calibre.format_missing:
+  en: "The previously selected format is unavailable. Choose an available format explicitly."
+  ru: "Ранее выбранный формат недоступен. Выберите доступный формат явно."
+calibre.download:
+  en: "Downloading book"
+  ru: "Загрузка книги"
+calibre.error.missing:
+  en: "The requested Calibre resource is no longer available."
+  ru: "Запрошенный ресурс Calibre больше недоступен."
+calibre.error.unsupported:
+  en: "This book has no supported formats."
+  ru: "У этой книги нет поддерживаемых форматов."
+calibre.cover_failed:
+  en: "Cover unavailable"
+  ru: "Обложка недоступна"
+calibre.folders_pending:
+  en: "Tag folders are not available yet. Browse by title or author."
+  ru: "Папки по тегам пока недоступны. Выберите просмотр по названию или автору."
+calibre.add:
+  en: "Calibre server…"
+  ru: "Сервер Calibre…"
+calibre.category.series:
+  en: "Series"
+  ru: "Серии"
+calibre.category.authors:
+  en: "Authors"
+  ru: "Авторы"
+calibre.category.publisher:
+  en: "Publisher"
+  ru: "Издательства"
+calibre.category.tags:
+  en: "Tags"
+  ru: "Теги"
+calibre.search.label:
+  en: "Search"
+  ru: "Поиск"
+calibre.browse.label:
+  en: "Browse by"
+  ru: "Раздел библиотеки"
+calibre.search.placeholder:
+  en: "Book metadata in this selection"
+  ru: "Метаданные книг в выбранном разделе"
+calibre.search.clear:
+  en: "Clear"
+  ru: "Очистить"
+calibre.search.empty:
+  en: "No matching books in this selection."
+  ru: "В выбранном разделе подходящих книг нет."
+calibre.search.incomplete:
+  en: "Some metadata could not be searched completely. Results may be incomplete."
+  ru: "Некоторые метаданные невозможно проверить полностью. Результаты могут быть неполными."
+calibre.error.response_limit:
+  en: "A metadata response exceeds the supported size."
+  ru: "Ответ с метаданными превышает допустимый размер."
+calibre.error.scope_limit:
+  en: "This selection exceeds the supported metadata limit."
+  ru: "Выбранный раздел превышает допустимый объём метаданных."
+calibre.category.empty:
+  en: "No values in this category."
+  ru: "В этой категории пока нет значений."
+calibre.category.formats:
+  en: "Formats"
+  ru: "Форматы"
+calibre.category.rating:
+  en: "Rating"
+  ru: "Оценка"
+calibre.category.unavailable:
+  en: "This category is not available on the server."
+  ru: "Эта категория недоступна на сервере."
+calibre.browse.storage:
+  en: "Library navigation could not be saved or restored. Try again."
+  ru: "Не удалось сохранить или восстановить выбор раздела библиотеки. Попробуйте ещё раз."
+calibre.browse.recover:
+  en: "The saved library section cannot be restored. Choose a section to replace it, or retry."
+  ru: "Сохранённый раздел библиотеки не удалось восстановить. Выберите раздел для замены или повторите попытку."
+calibre.title:
+  en: "Calibre library"
+  ru: "Библиотека Calibre"
+calibre.base:
+  en: "Server URL"
+  ru: "Адрес сервера"
+calibre.library:
+  en: "Library"
+  ru: "Библиотека"
+calibre.choose:
+  en: "Choose a library"
+  ru: "Выберите библиотеку"
+calibre.connected:
+  en: "Connected. Ready to add the selected library."
+  ru: "Подключение проверено. Можно добавить выбранную библиотеку."
+calibre.catalogue_pending:
+  en: "Calibre is configured. Catalogue browsing is not available yet."
+  ru: "Calibre настроен. Просмотр каталога пока недоступен."
+calibre.error.address:
+  en: "Enter a server address, optionally with a port or HTTP/HTTPS prefix, without credentials, query or fragment."
+  ru: "Укажите адрес сервера, при необходимости с портом или префиксом HTTP/HTTPS, без учётных данных, параметров запроса и фрагмента."
+calibre.error.required:
+  en: "This server requires a username and password."
+  ru: "Для этого сервера нужны логин и пароль."
+calibre.error.auth:
+  en: "Authentication failed. Check your username and password."
+  ru: "Не удалось войти. Проверьте логин и пароль."
+calibre.error.protocol:
+  en: "The server returned an unsupported authentication challenge."
+  ru: "Сервер вернул неподдерживаемый запрос аутентификации."
+calibre.error.access:
+  en: "This account does not have access to the library."
+  ru: "У этой учётной записи нет доступа к библиотеке."
+calibre.error.connection:
+  en: "Connection failed. Check the address, network and HTTPS certificate."
+  ru: "Не удалось подключиться. Проверьте адрес, сеть и сертификат HTTPS."
+calibre.error.server:
+  en: "The server is unavailable. Try again later."
+  ru: "Сервер временно недоступен. Попробуйте позже."
+calibre.error.timeout:
+  en: "The connection deadline expired. Try again."
+  ru: "Время ожидания подключения истекло. Попробуйте ещё раз."
+calibre.error.redirect:
+  en: "The server returned an unsafe or excessive redirect."
+  ru: "Сервер вернул небезопасное перенаправление или слишком много перенаправлений."
+calibre.error.compatibility:
+  en: "The server returned invalid or unsupported Calibre data."
+  ru: "Сервер вернул некорректные или неподдерживаемые данные Calibre."
+calibre.error.storage:
+  en: "Protected credential storage failed. The library configuration was not changed."
+  ru: "Ошибка защищённого хранилища учётных данных. Настройки библиотеки не изменены."
+calibre.error.changed:
+  en: "The configured source changed. Reopen its properties."
+  ru: "Настроенный источник изменился. Откройте его свойства заново."
+calibre.error.duplicate:
+  en: "This Calibre library is already configured."
+  ru: "Эта библиотека Calibre уже настроена."
+calibre.error.busy:
+  en: "Another library change is finishing. Please wait."
+  ru: "Завершается другое изменение библиотеки. Подождите."
+calibre.error.recovery:
+  en: "Protected credentials could not be restored after a failed change. Repair their protected storage before reconnecting this library."
+  ru: "После неудачного изменения не удалось восстановить защищённые учётные данные. Исправьте их защищённое хранилище перед повторным подключением библиотеки."
+libset.group:
+  en: Libraries
+  ru: Библиотеки
+libset.empty:
+  en: No libraries added
+  ru: Ни одной библиотеки не добавлено
+libset.unavailable:
+  en: unavailable
+  ru: недоступна
+libset.add:
+  en: Add library
+  ru: Добавить библиотеку
+libset.folder_btn:
+  en: Folder…
+  ru: Папка…
+libset.browse:
+  en: Browse…
+  ru: Обзор…
+libset.pick_folder:
+  en: Pick this folder
+  ru: Выбрать эту папку
+libset.props:
+  en: Properties
+  ru: Свойства
+libset.delete:
+  en: Delete library
+  ru: Удалить библиотеку
+libset.smb_share:
+  en: SMB share…
+  ru: SMB-шара…
+libset.smb.title:
+  en: SMB library
+  ru: SMB-библиотека
+libset.smb.props:
+  en: SMB library properties
+  ru: Свойства SMB-библиотеки
+libset.shares:
+  en: Server shares
+  ru: Шары сервера
+libset.field.server:
+  en: Server
+  ru: Сервер
+libset.field.share:
+  en: Share
+  ru: Шара
+libset.field.folder:
+  en: Folder
+  ru: Папка
+libset.field.anon:
+  en: Anonymous
+  ru: Анонимно
+libset.field.login:
+  en: Login
+  ru: Логин
+libset.field.password:
+  en: Password
+  ru: Пароль
+libset.field.domain:
+  en: Domain
+  ru: Домен
+libset.test:
+  en: Test
+  ru: Проверить
+libset.testing:
+  en: Testing…
+  ru: Проверяю…
+libset.err.server:
+  en: enter the server
+  ru: укажите сервер
+libset.err.server_share:
+  en: enter the server and share
+  ru: укажите сервер и шару
+libset.pass_saved:
+  en: ••• (saved)
+  ru: ••• (сохранён)
+libset.domain_hint:
+  en: WORKGROUP (optional)
+  ru: WORKGROUP (необязательно)
+libset.test_ok:
+  en: "OK — folder available, items:"
+  ru: "OK — папка доступна, элементов:"
+access.title:
+  en: Storage access required
+  ru: Нужен доступ к файлам
+access.body:
+  en: Kavi Reader needs access to your device files to open your library and load your fonts. Tap below and turn on “All files access”.
+  ru: Kavi Reader нужен доступ к файлам устройства, чтобы открывать библиотеку и подгружать ваши шрифты. Нажмите ниже и включите «Доступ ко всем файлам».
+access.grant:
+  en: Allow file access
+  ru: Разрешить доступ к файлам
+field.copy:
+  en: Copy
+  ru: Копировать
+field.paste:
+  en: Paste
+  ru: Вставить
+field.cut:
+  en: Cut
+  ru: Вырезать
+field.select_all:
+  en: Select all
+  ru: Выделить всё
+
+# Month names for the last-opened date (genitive case in Russian: "5 января").
+month.1:
+  en: January
+  ru: января
+month.2:
+  en: February
+  ru: февраля
+month.3:
+  en: March
+  ru: марта
+month.4:
+  en: April
+  ru: апреля
+month.5:
+  en: May
+  ru: мая
+month.6:
+  en: June
+  ru: июня
+month.7:
+  en: July
+  ru: июля
+month.8:
+  en: August
+  ru: августа
+month.9:
+  en: September
+  ru: сентября
+month.10:
+  en: October
+  ru: октября
+month.11:
+  en: November
+  ru: ноября
+month.12:
+  en: December
+  ru: декабря
+
+# Opened FB2 search.
+book_search.title:
+  en: Search in book
+  ru: Поиск в книге
+book_search.placeholder:
+  en: Text to find
+  ru: Что искать
+book_search.substring:
+  en: Substring
+  ru: Подстрока
+book_search.phrase:
+  en: Whole phrase
+  ru: Вся фраза
+book_search.run:
+  en: Search
+  ru: Искать
+book_search.previous:
+  en: Previous occurrence
+  ru: Предыдущее совпадение
+book_search.next:
+  en: Next occurrence
+  ru: Следующее совпадение
+book_search.searching:
+  en: Searching…
+  ru: Ищу…
+book_search.none:
+  en: Not found
+  ru: Не найдено
+book_search.beginning:
+  en: Beginning of book
+  ru: Начало книги
+book_search.end:
+  en: End of book
+  ru: Конец книги
+book_search.failed:
+  en: Search could not be completed
+  ru: Не удалось выполнить поиск
+
+# Publisher marketing series to ignore for volume numbering (a '|'-separated,
+# lowercase list, per locale — each book ecosystem has its own). Compared with
+# the book's <sequence> name; an empty value means no filtering for that locale.
+lib.publisher_series:
+  en: ""
+  ru: "фантастический боевик|современный фантастический боевик|русская фантастика|звёздный лабиринт|звездный лабиринт|боевая магия|магия фэнтези|новая магия фэнтези|фантастический боевик (мини)"

@@ -1,0 +1,7 @@
+# Pinned toolchain for reproducible local Android builds:
+# a clean clone resolves the same compiler and the Android targets without any
+# host setup. Channel = the version the release is built with; targets cover
+# the release ABI (arm64) and the emulator ABI (x86_64).
+[toolchain]
+channel = "1.96.0"
+targets = ["aarch64-linux-android", "x86_64-linux-android"]

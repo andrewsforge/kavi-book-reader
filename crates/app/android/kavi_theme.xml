@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fullscreen activity theme: an AppCompat descendant (required by WryActivity),
+     the status bar is overlaid by content, the camera cutout is used. Placed by the
+     build script into res/values (dx overwrites only its own files). -->
+<resources>
+    <style name="KaviFullscreen" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <!-- NoActionBar + fullscreen deprive the contextual action mode of a host,
+             and the selection menu (copy/paste/select all) doesn't appear in input
+             fields. We draw the action mode as an overlay on top of content — then the
+             text-selection floating toolbar works in webview inputs (the SMB form). -->
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+</resources>

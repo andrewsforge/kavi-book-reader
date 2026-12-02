@@ -1,0 +1,15 @@
+# dx (dioxus-cli) config for bundle builds (Android etc.).
+# identifier: the "fun" segment (kavi.fun reversed) is forbidden — it's a Kotlin
+# keyword, the generated MainActivity.kt won't compile. Hence app.kavi.reader.
+[application]
+name = "kavi-reader"
+# Custom manifest: launcher name "Kavi Reader" (otherwise dx uses the PascalCase
+# of the binary name — KaviReaderApp). dx cannot override the icon — it is
+# replaced by the canonical Android packaging recipe after scaffold generation.
+android_manifest = "android/AndroidManifest.xml"
+
+[bundle]
+identifier = "app.kavi.reader"
+publisher = "kavi"
+# Application icon (Android launcher and other bundles).
+icon = ["../../pics/icon.png"]
