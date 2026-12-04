@@ -22,6 +22,8 @@ mod font_select;
 mod libraries;
 mod pdf_view;
 mod reading;
+#[cfg(target_os = "android")]
+mod updates;
 use color_select::ColorSelect;
 use font_select::FontSelect;
 
@@ -38,6 +40,10 @@ pub(crate) fn SettingsPanel(
     is_fixed: bool,
 ) -> Element {
     let s = cfg();
+    #[cfg(target_os = "android")]
+    let update_controls = rsx! { updates::Updates {} };
+    #[cfg(not(target_os = "android"))]
+    let update_controls = rsx! {};
 
     rsx! {
         div { class: "menu-shade", onclick: move |_| on_close.call(()) }
@@ -49,6 +55,7 @@ pub(crate) fn SettingsPanel(
                 button { class: "set-done", onclick: move |_| on_close.call(()), {tr("settings.done")} }
             }
             div { class: "sheet-scroll",
+                {update_controls}
                 if is_fixed { pdf_view::PdfView {} }
                 backdrop::Backdrop { state: backdrop }
                 reading::Reading { state: backdrop, is_fixed }

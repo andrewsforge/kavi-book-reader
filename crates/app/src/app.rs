@@ -5,6 +5,7 @@ mod library;
 pub use library::calibre_read_search;
 pub use library::calibre_recent_view;
 pub use library::calibre_selection;
+pub mod modal;
 mod overlays;
 mod platform;
 mod reader;
@@ -22,7 +23,13 @@ use crate::{
 pub(crate) fn Root() -> Element {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     platform::history_close();
+    modal::install();
+    crate::app_update::install();
     let retries = use_signal(|| 0u32);
+    #[cfg(target_os = "android")]
+    let updates = rsx! { crate::app_update::UpdatePresentation {} };
+    #[cfg(not(target_os = "android"))]
+    let updates = rsx! {};
     rsx! {
         ErrorBoundary {
             handle_error: move |errors: ErrorContext| {
@@ -41,6 +48,7 @@ pub(crate) fn Root() -> Element {
             },
             App {}
         }
+        {updates}
     }
 }
 
@@ -52,7 +60,13 @@ fn App() -> Element {
     assets::install();
     let cfg = use_signal(settings::load);
     settings::reading_mode::install(cfg);
-    use_effect(move || settings::save(&cfg()));
+    #[cfg(target_os = "android")]
+    let saved_settings = crate::app_update::checkpoint::use_settings(cfg);
+    #[cfg(not(target_os = "android"))]
+    use_effect(move || {
+        // Ordinary desktop saving has already reported its own result.
+        let _reported = settings::save(&cfg());
+    });
     use_effect(move || i18n::apply(cfg().language.as_deref()));
     use_effect(move || orientation::apply(cfg().orientation));
     let platform = platform::install(cfg);
@@ -61,6 +75,8 @@ fn App() -> Element {
     #[cfg(not(target_os = "android"))]
     let font_catalog = fonts::use_catalog(true);
     let fonts_ready = font_catalog == Some(true);
+    #[cfg(target_os = "android")]
+    crate::app_update::use_bootstrap(fonts_ready && (platform.files_access)());
     let overlay_alpha = platform.overlay_alpha;
 
     let toc_open = use_signal(|| false);
@@ -175,8 +191,14 @@ fn App() -> Element {
     let cancel_open = opening.cancel;
     let deletion = library::deletion::install(&shelves, cfg, opening.cancel_path);
     let mut startup_opened = use_signal(|| false);
+    #[cfg(target_os = "android")]
+    let update_wait = crate::app_update::recovery::use_reader_wait();
     use_effect(use_reactive!(|(fonts_ready)| {
         if fonts_ready && !*startup_opened.peek() {
+            #[cfg(target_os = "android")]
+            if update_wait() || modal::checkpoint_pending() {
+                return;
+            }
             let target = book_loader::start_target();
             if target
                 .as_deref()
@@ -191,6 +213,15 @@ fn App() -> Element {
             }
         }
     }));
+    #[cfg(target_os = "android")]
+    crate::app_update::checkpoint::use_reader(
+        cfg,
+        loaded,
+        loading_book,
+        closing_book,
+        startup_opened,
+        saved_settings,
+    );
     let reading = reader::Signals {
         loaded,
         loading_book,

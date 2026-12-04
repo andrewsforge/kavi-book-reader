@@ -1,0 +1,371 @@
+_version: 2
+
+app_update.offer_title:
+  en: A Kavi Reader update is available
+  ru: Доступно обновление Kavi Reader
+app_update.check_title:
+  en: Check for updates
+  ru: Проверка обновлений
+app_update.operation_title:
+  en: Kavi Reader update
+  ru: Обновление Kavi Reader
+app_update.installed_version:
+  en: Installed version
+  ru: Установленная версия
+app_update.download_size:
+  en: Download size
+  ru: Размер загрузки
+app_update.bytes:
+  en: bytes
+  ru: байт
+app_update.mib:
+  en: MiB
+  ru: МиБ
+app_update.notes:
+  en: Release notes
+  ru: Что нового
+app_update.no_notes:
+  en: No release notes were published.
+  ru: Заметки к выпуску не опубликованы.
+app_update.android_notice:
+  en: Android downloads this file only over an unmetered connection and outside roaming. Reading data is kept; Android may ask you to confirm installation.
+  ru: Android скачает файл только по сети без тарификации трафика и вне роуминга. Данные чтения сохранятся; Android может запросить подтверждение установки.
+app_update.download_install:
+  en: Download and install
+  ru: Скачать и установить
+app_update.later:
+  en: Later
+  ru: Позже
+app_update.hide:
+  en: Hide
+  ru: Скрыть
+app_update.cancel:
+  en: Cancel update
+  ru: Отменить обновление
+app_update.retry_cancelled:
+  en: Return to update selection
+  ru: Выбрать обновление заново
+app_update.recheck:
+  en: Check again
+  ru: Проверить ещё раз
+app_update.reconcile:
+  en: Check update status
+  ru: Сверить состояние
+app_update.saving_later:
+  en: Saving your Later choice…
+  ru: Сохраняем решение отложить обновление…
+app_update.selection_preserved:
+  en: Check complete. The accepted update has not changed.
+  ru: Проверка завершена. Выбранное обновление не изменилось.
+app_update.checking:
+  en: Checking for a published stable release…
+  ru: Проверяем наличие нового стабильного выпуска…
+app_update.recent:
+  en: Recent result. No new request was made.
+  ru: Результат недавней проверки. Новый запрос не выполнялся.
+app_update.current:
+  en: You have the current version.
+  ru: У тебя актуальная версия.
+app_update.unavailable:
+  en: The release service did not provide a published release.
+  ru: Сервис выпусков не предоставил опубликованный релиз.
+app_update.throttled:
+  en: The release service has temporarily limited checks. Try again later.
+  ru: Сервис временно ограничил проверки. Попробуй позже.
+app_update.network:
+  en: Could not reach the release service. Check the connection and try again.
+  ru: Не удалось связаться с сервисом выпусков. Проверь подключение и повтори попытку.
+app_update.timeout:
+  en: The request did not finish in time.
+  ru: Запрос не успел завершиться.
+app_update.invalid_release:
+  en: The release information could not be verified. No update was accepted.
+  ru: Не удалось проверить сведения о выпуске. Согласие не сохранено.
+app_update.stale:
+  en: This release is no longer an eligible update. Check for an update again.
+  ru: Этот выпуск больше нельзя установить как обновление. Проверь обновления ещё раз.
+app_update.repeat_limited:
+  en: A check was made recently. Wait briefly before trying again.
+  ru: Проверка была недавно. Немного подожди перед повторной попыткой.
+app_update.busy:
+  en: An update action is already running.
+  ru: Действие с обновлением уже выполняется.
+app_update.not_ready:
+  en: Return to the app before continuing.
+  ru: Вернись в приложение, чтобы продолжить.
+app_update.changed:
+  en: The selected update changed. Review the current selection before continuing.
+  ru: Выбранное обновление изменилось. Проверь текущий выпуск перед продолжением.
+app_update.check_error:
+  en: The app could not check for updates.
+  ru: Не удалось проверить обновления.
+app_update.journal_unavailable:
+  en: Android update state is unavailable. Check its status before continuing.
+  ru: Состояние обновления Android пока недоступно. Сверь его перед продолжением.
+app_update.saving_consent:
+  en: Recording consent for this exact release…
+  ru: Сохраняем согласие на этот выпуск…
+app_update.cancelling:
+  en: Waiting for Android to acknowledge cancellation…
+  ru: Ждём подтверждения отмены от Android…
+app_update.reading_status:
+  en: Reading the current update state…
+  ru: Сверяем состояние обновления…
+app_update.uncertain:
+  en: The previous action could not be confirmed. Check its status before trying again.
+  ru: Не удалось подтвердить предыдущее действие. Сначала сверь состояние обновления.
+app_update.restart_status:
+  en: Android could not confirm the stored state. Reopen Kavi Reader to check it again.
+  ru: Android не подтвердил сохранённое состояние. Открой Kavi Reader заново, чтобы его сверить.
+app_update.accepted:
+  en: Consent was recorded. The download has not started yet.
+  ru: Согласие сохранено. Скачивание ещё не началось.
+app_update.permission:
+  en: Android has not allowed Kavi Reader to install updates from this source. The download has not started.
+  ru: Android пока не разрешил Kavi Reader устанавливать обновления из этого источника. Скачивание ещё не началось.
+app_update.source_settings:
+  en: Open Android settings
+  ru: Открыть настройки Android
+app_update.source_settings_notice:
+  en: Only you can change this setting in Android. Return here when you are done; the selected update stays the same.
+  ru: Изменить разрешение можно только в настройках Android. После возврата выбранное обновление останется тем же.
+app_update.opening_source_settings:
+  en: Opening Android source settings…
+  ru: Открываем системные настройки разрешения…
+app_update.source_settings_unavailable:
+  en: Android could not open this app's source settings.
+  ru: Android не открыл настройки источника для этого приложения.
+app_update.source_settings_unconfirmed:
+  en: Android has not confirmed opening its settings yet. Wait and return to check again.
+  ru: Android пока не подтвердил открытие настроек. Подожди и вернись, чтобы сверить состояние.
+app_update.source_check_unavailable:
+  en: Android could not confirm source permission.
+  ru: Не удалось сверить разрешение Android.
+app_update.enqueueing:
+  en: Preparing the download. Android has not confirmed a download job yet.
+  ru: Готовим скачивание. Android ещё не подтвердил запуск загрузки.
+app_update.enqueue_recovery:
+  en: Check the status again. If Android still cannot confirm the job, restart the device so the app can check whether it survived.
+  ru: Сверь состояние ещё раз. Если Android всё ещё не подтверждает задание, перезагрузи устройство, чтобы приложение могло проверить, сохранилось ли оно.
+app_update.downloading:
+  en: Android is handling the download. No percentage is available yet.
+  ru: Android выполняет загрузку. Процент выполнения пока недоступен.
+app_update.download_queued:
+  en: Android has queued the download.
+  ru: Android поставил скачивание в очередь.
+app_update.download_running:
+  en: Downloading the update…
+  ru: Скачиваем обновление…
+app_update.download_network:
+  en: Android is waiting for a network connection.
+  ru: Android ждёт подключения к сети.
+app_update.download_unmetered:
+  en: Android is waiting for an unmetered connection.
+  ru: Android ждёт подключения без тарификации трафика.
+app_update.download_retry:
+  en: Android paused the transfer and may retry it later.
+  ru: Android приостановил загрузку и может повторить её позже.
+app_update.download_paused:
+  en: Android has paused this download.
+  ru: Android приостановил скачивание.
+app_update.downloaded:
+  en: The download finished. The APK has not been verified yet.
+  ru: Скачивание завершилось. APK ещё не проверен.
+app_update.download_space:
+  en: There is not enough space for the update download.
+  ru: Для скачивания обновления не хватает места.
+app_update.download_missing:
+  en: Android's download or its file is no longer available.
+  ru: Задание Android или скачанный файл больше недоступны.
+app_update.download_size_mismatch:
+  en: The downloaded file does not match the confirmed size.
+  ru: Размер скачанного файла не совпадает с подтверждённым размером.
+app_update.download_identity_mismatch:
+  en: The system download could not be matched to the accepted update.
+  ru: Системная загрузка не совпадает с выбранным обновлением.
+app_update.download_storage:
+  en: The app's update download folder is unavailable.
+  ru: Папка приложения для скачивания обновлений недоступна.
+app_update.download_failed:
+  en: Android could not finish this download. You can return to update selection and try again.
+  ru: Android не смог завершить скачивание. Можно вернуться к выбору обновления и повторить попытку.
+app_update.verifying:
+  en: Verifying the downloaded file…
+  ru: Проверяем скачанный файл…
+app_update.archive_invalid:
+  en: Android could not verify the APK archive.
+  ru: Android не смог проверить архив APK.
+app_update.archive_source:
+  en: The accepted download is no longer available for verification.
+  ru: Подтверждённая загрузка больше недоступна для проверки.
+app_update.archive_digest:
+  en: The APK checksum does not match the confirmed update.
+  ru: Контрольная сумма APK не совпадает с выбранным обновлением.
+app_update.archive_package:
+  en: This APK is not a standalone Kavi Reader package.
+  ru: Этот APK не является самостоятельным пакетом Kavi Reader.
+app_update.archive_version:
+  en: The APK version does not match the confirmed release.
+  ru: Версия APK не совпадает с выбранным выпуском.
+app_update.archive_sdk:
+  en: This APK does not support the installed Android version.
+  ru: Этот APK не поддерживает установленную версию Android.
+app_update.archive_abi:
+  en: This APK does not support the device architecture.
+  ru: Этот APK не поддерживает архитектуру устройства.
+app_update.archive_signer:
+  en: The APK signer does not match the installed app.
+  ru: Подпись APK не совпадает с подписью установленного приложения.
+app_update.archive_storage:
+  en: The app could not confirm the verified APK in private storage.
+  ru: Приложение не смогло подтвердить APK в закрытой папке.
+app_update.ready:
+  en: The file has been verified and is ready for installation.
+  ru: Файл проверен и готов к установке.
+app_update.creating_session:
+  en: Preparing an Android installation session…
+  ru: Готовим сеанс установки Android…
+app_update.staging:
+  en: Passing the verified file to Android…
+  ru: Передаём проверенный файл Android…
+app_update.checkpointing:
+  en: Saving reading state before switching versions…
+  ru: Сохраняем состояние чтения перед сменой версии…
+app_update.committing:
+  en: Installation was handed to Android. It cannot be canceled here.
+  ru: Установка передана Android. Отменить её здесь нельзя.
+app_update.confirmation:
+  en: Android requires confirmation to continue installation.
+  ru: Для продолжения установки требуется подтверждение Android.
+app_update.unknown:
+  en: The installation outcome is not known yet. Do not start it again.
+  ru: Результат установки пока неизвестен. Не запускай её повторно.
+app_update.installed:
+  en: The update is installed.
+  ru: Обновление установлено.
+app_update.already_installed:
+  en: Android confirms that this version or a newer one is already installed.
+  ru: Android подтвердил, что эта или более новая версия уже установлена.
+app_update.finish_update:
+  en: Done
+  ru: Готово
+app_update.cancelled:
+  en: The update was canceled.
+  ru: Обновление отменено.
+app_update.failed:
+  en: Android reported that the update did not finish.
+  ru: Android сообщил, что обновление не завершилось.
+app_update.reopen_notice:
+  en: If Android closes the app, launch Kavi Reader again or use Open if the installer offers it.
+  ru: Если Android закроет приложение, запусти Kavi Reader снова или нажми «Открыть», если установщик покажет эту кнопку.
+app_update.install_recovery:
+  en: Refresh the status. If it stays unknown, restart the device so Kavi Reader can check the same Android session again.
+  ru: Обнови состояние. Если оно останется неизвестным, перезапусти устройство, чтобы Kavi Reader мог снова проверить тот же сеанс Android.
+app_update.install_now:
+  en: Install update
+  ru: Установить обновление
+app_update.continue_install:
+  en: Continue installation
+  ru: Продолжить установку
+app_update.install_prepared:
+  en: Android has the verified APK. Continue to save your reading position and submit it for installation.
+  ru: Android получил проверенный APK. Продолжи, чтобы сохранить место чтения и передать обновление на установку.
+app_update.open_confirmation:
+  en: Open Android confirmation
+  ru: Открыть подтверждение Android
+app_update.opening_confirmation:
+  en: Opening Android confirmation…
+  ru: Открываем подтверждение Android…
+app_update.checkpoint_rejected:
+  en: Your reading position or settings could not be confirmed. The update was not submitted.
+  ru: Не удалось подтвердить место чтения или настройки. Обновление не передано на установку.
+app_update.install_foreground:
+  en: Return to Kavi Reader and continue from this window.
+  ru: Вернись в Kavi Reader и продолжи из этого окна.
+app_update.install_source_blocked:
+  en: Android no longer allows installation from Kavi Reader. The update was not submitted.
+  ru: Android больше не разрешает установку из Kavi Reader. Обновление не передано на установку.
+app_update.install_session_unavailable:
+  en: The exact installation session is unavailable or still being finalized. Check its status before trying again.
+  ru: Этот сеанс установки недоступен или ещё завершается. Сверь его состояние перед повторной попыткой.
+app_update.install_artifact_changed:
+  en: The verified APK changed before installation. It was not submitted to Android.
+  ru: Проверенный APK изменился до установки. Он не передан установщику Android.
+app_update.install_confirmation_unavailable:
+  en: The original Android confirmation is not available in this window. Check the system installer or refresh the status.
+  ru: Исходный экран подтверждения Android недоступен в этом окне. Проверь системный установщик или обнови состояние.
+app_update.install_confirmation_unconfirmed:
+  en: Android has not confirmed opening its screen yet. Check the system installer before trying again.
+  ru: Android ещё не подтвердил открытие своего экрана. Проверь системный установщик перед повторной попыткой.
+app_update.install_blocked:
+  en: Android blocked this installation.
+  ru: Android заблокировал установку.
+app_update.install_space:
+  en: Android does not have enough space to install the update.
+  ru: Для установки обновления Android не хватает места.
+app_update.install_incompatible:
+  en: Android reported that this update is incompatible with the device.
+  ru: Android сообщил, что обновление несовместимо с устройством.
+app_update.install_conflict:
+  en: Android reported a package conflict and did not install the update.
+  ru: Android сообщил о конфликте пакетов и не установил обновление.
+app_update.install_interrupted:
+  en: The installation preparation was interrupted before submission to Android.
+  ru: Подготовка установки прервалась до отправки обновления в установщик Android.
+app_update.settings_title:
+  en: Application updates
+  ru: Обновления приложения
+app_update.notices_title:
+  en: Update notifications
+  ru: Уведомления об обновлении
+app_update.notices_loading:
+  en: Reading Android notification settings…
+  ru: Читаем настройки уведомлений Android…
+app_update.notices_enabled:
+  en: Android allows notices for download completion, confirmation and results.
+  ru: Android разрешает уведомления о скачивании, подтверждении и результате.
+app_update.notices_disabled:
+  en: Updates work without notices. If Android does not show a permission prompt, use Settings → Apps → Kavi Reader → Notifications.
+  ru: Обновления работают без уведомлений. Если Android не показывает запрос, открой Настройки → Приложения → Kavi Reader → Уведомления.
+app_update.notices_unavailable:
+  en: Android notification status is unavailable. You can check it in Settings → Apps → Kavi Reader → Notifications.
+  ru: Не удалось узнать состояние уведомлений. Его можно проверить в Настройки → Приложения → Kavi Reader → Уведомления.
+app_update.notices_allow:
+  en: Request permission
+  ru: Запросить разрешение
+app_update.check_now:
+  en: Check for updates
+  ru: Проверить обновления
+app_update.auto_checks:
+  en: Check automatically
+  ru: Проверять автоматически
+app_update.auto_hint:
+  en: About once a day while the app is in use. Manual checking is always available.
+  ru: Примерно раз в сутки, пока приложение на экране. Ручная проверка всегда доступна.
+app_update.preference_loading:
+  en: Reading update preference…
+  ru: Читаем настройку обновлений…
+app_update.preference_saving:
+  en: Saving update preference…
+  ru: Сохраняем настройку обновлений…
+app_update.preference_unavailable:
+  en: Automatic checks are paused because the preference could not be read. Reopen the app to read it again. You can still check manually.
+  ru: "Автопроверки приостановлены: не удалось прочитать настройку. Открой приложение снова, чтобы перечитать её. Ручная проверка доступна."
+app_update.preference_failed:
+  en: The preference could not be confirmed. Reopen the app to check what was saved. You can still check manually.
+  ru: Не удалось подтвердить сохранение настройки. Открой приложение снова, чтобы сверить сохранённое значение. Ручная проверка доступна.
+app_update.version_loading:
+  en: Reading the installed version…
+  ru: Читаем установленную версию…
+app_update.version_unavailable:
+  en: Not available
+  ru: Недоступна
+app_update.retry_at_result:
+  en: Minimum wait shown when checked
+  ru: Минимальная пауза на момент проверки
+app_update.minutes:
+  en: min
+  ru: мин
+app_update.show_operation:
+  en: Show current update
+  ru: Показать текущее обновление

@@ -18,6 +18,13 @@ pub(super) fn use_owner() -> u64 {
     owner
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ResumeIntent {
+    resume: bool,
+    epoch: u64,
+}
+
 /// Attach after mounting; movement stays in the `WebView`, only activation crosses to Rust.
 #[cfg_attr(
     all(debug_assertions, feature = "trace_logs"),
@@ -33,13 +40,15 @@ pub(super) fn mount(owner: u64, on_resume: EventHandler<()>) {
             include_str!("gesture/pull.js"),
             playback
         ));
-        while let Ok(resume) = eval.recv::<bool>().await {
-            if !resume {
+        while let Ok(intent) = eval.recv::<ResumeIntent>().await {
+            if !intent.resume {
                 break;
             }
-            #[cfg(all(debug_assertions, feature = "trace_logs"))]
-            tracing::trace!(owner, "Welcome elastic pull committed");
-            on_resume.call(());
+            if crate::app::modal::allows_input(intent.epoch) {
+                #[cfg(all(debug_assertions, feature = "trace_logs"))]
+                tracing::trace!(owner, "Welcome elastic pull committed");
+                on_resume.call(());
+            }
         }
     });
 }

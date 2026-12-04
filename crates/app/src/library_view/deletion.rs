@@ -28,21 +28,26 @@ pub fn Confirmation(
     on_confirm: EventHandler<()>,
     on_cancel: EventHandler<()>,
 ) -> Element {
-    use_drop(|| {
-        document::eval("window.KaviDeletionBack?.setActive(false);");
-    });
     let busy = data.busy;
+    let cancel = use_callback(move |()| {
+        if !busy {
+            on_cancel.call(());
+        }
+    });
+    let Some(lease) = crate::app::modal::use_dialog(crate::app::modal::Owner::Deletion) else {
+        return rsx! {};
+    };
+    let id = lease.id();
+    let title_id = format!("{id}-title");
+    let warning_id = format!("{id}-warning");
     rsx! {
         dialog {
-            id: "kavi-delete-dialog", class: "lib-delete-dialog",
-            aria_labelledby: "kavi-delete-title", aria_describedby: "kavi-delete-warning",
+            id: "{id}", class: "lib-delete-dialog",
+            aria_labelledby: "{title_id}", aria_describedby: "{warning_id}",
             aria_busy: busy || !data.ready,
-            onmounted: move |_| {
-                document::eval("const dialog=document.getElementById('kavi-delete-dialog');if(dialog&&!dialog.open){dialog.addEventListener('cancel',event=>event.preventDefault());dialog.showModal();dialog.querySelector('.lib-delete-cancel')?.focus();window.KaviDeletionBack?.setActive(true);}");
-            },
-            oncancel: move |event| { event.prevent_default(); if !busy { on_cancel.call(()); } },
-            h2 { id: "kavi-delete-title", {tr("lib.delete.title")} }
-            p { id: "kavi-delete-warning", "{data.warning}" }
+            onmounted: move |_| lease.mount(cancel),
+            h2 { id: "{title_id}", {tr("lib.delete.title")} }
+            p { id: "{warning_id}", "{data.warning}" }
             if let Some(title) = data.title { p { class: "lib-delete-path", "{title}" } }
             p { class: "lib-delete-path", "{data.path}" }
             if let Some(status) = data.status { p { role: "status", "{status}" } }
@@ -51,8 +56,8 @@ pub fn Confirmation(
             }
             div { class: "lib-delete-buttons",
                 button {
-                    class: "lib-delete-cancel", r#type: "button", disabled: busy,
-                    onclick: move |_| on_cancel.call(()),
+                    class: "lib-delete-cancel", r#type: "button", disabled: busy, autofocus: true,
+                    "data-modal-cancel": "true",
                     "{data.cancel}"
                 }
                 button {

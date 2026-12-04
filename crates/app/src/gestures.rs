@@ -43,7 +43,7 @@ pub const GESTURES_JS: &str = r"
   }
 
   document.addEventListener('wheel', function(e){
-    if(window.__kaviImagePreview && window.__kaviImagePreview.isOpen()) return;
+    if(window.__kaviActiveModal?.blocked || (window.__kaviImagePreview && window.__kaviImagePreview.isOpen())) return;
     var el = overflowedFrom(e.target);
     if (!el) return; // no overflowing scroller — native behavior
     var k = e.deltaMode === 1 ? 40 : (e.deltaMode === 2 ? el.clientHeight : 1);
@@ -51,11 +51,16 @@ pub const GESTURES_JS: &str = r"
     e.preventDefault();
   }, { passive: false });
 
-  var id = null, el = null, x0 = 0, y0 = 0, last = 0, pan = false, panned = false;
+  var id = null, el = null, capture = null, x0 = 0, y0 = 0, last = 0, pan = false, panned = false;
+  window.addEventListener('kavi:modal-state', function(){
+    var previous=id, target=capture;
+    id=null;el=null;capture=null;pan=false;panned=false;
+    try{if(target&&target.hasPointerCapture(previous))target.releasePointerCapture(previous);}catch(_){}
+  });
   function noPan(t){ return t.closest && t.closest('input, select, textarea, .book-search-ui, .overlay-grip'); }
 
   document.addEventListener('pointerdown', function(e){
-    if(window.__kaviImagePreview && window.__kaviImagePreview.isOpen()) return;
+    if(window.__kaviActiveModal?.blocked || (window.__kaviImagePreview && window.__kaviImagePreview.isOpen())) return;
     panned = false; // suppress only a click born FROM the previous gesture
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (noPan(e.target)) return;
@@ -65,13 +70,13 @@ pub const GESTURES_JS: &str = r"
   }, true);
 
   document.addEventListener('pointermove', function(e){
-    if(window.__kaviImagePreview && window.__kaviImagePreview.isOpen()) return;
+    if(window.__kaviActiveModal?.blocked || (window.__kaviImagePreview && window.__kaviImagePreview.isOpen())) return;
     if (e.pointerId !== id || !el) return;
     var dx = e.clientX - x0, dy = e.clientY - y0;
     if (!pan){
       if (Math.abs(dy) < 8 || Math.abs(dy) <= Math.abs(dx)) return;
       pan = true;
-      try { e.target.setPointerCapture(id); } catch(_){}
+      try { e.target.setPointerCapture(id); capture=e.target; } catch(_){}
     }
     el.scrollTop -= e.clientY - last;
     last = e.clientY;
@@ -81,12 +86,15 @@ pub const GESTURES_JS: &str = r"
   function end(e){
     if (e.pointerId !== id) return;
     if (pan) panned = true;
-    id = null; el = null; pan = false;
+    var previous=id,target=capture;
+    id = null; el = null; capture = null; pan = false;
+    try{if(target&&target.hasPointerCapture(previous))target.releasePointerCapture(previous);}catch(_){}
   }
   document.addEventListener('pointerup', end, true);
   document.addEventListener('pointercancel', end, true);
 
   document.addEventListener('click', function(e){
+    if(window.__kaviActiveModal?.blocked){panned=false;return;}
     if (panned){ panned = false; e.stopPropagation(); e.preventDefault(); }
   }, true);
 })();
@@ -98,7 +106,7 @@ pub const CENTER_TAP_JS: &str = r"
   if (window.__kaviCenterTap) return;
   window.__kaviCenterTap = true;
   document.addEventListener('click', function(e){
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented || window.__kaviActiveModal?.blocked) return;
     var target = e.target;
     if (!target || !target.closest || target.closest('.tap-center')) return;
     if (target.closest('button, input, select, textarea, a, [role=button]')) return;

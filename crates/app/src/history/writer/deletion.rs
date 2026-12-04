@@ -95,6 +95,7 @@ pub fn cleanup(value: &Receipt) -> Result<usize, String> {
             .map_err(|_| "History state lock poisoned".to_owned())?;
         state.sequence = state.sequence.wrapping_add(1);
         state.removed_calibre.insert(value.logical.clone());
+        state.unconfirmed_removals.insert(value.logical.clone());
         let generation = state.sequence;
         state
             .removed_generation
@@ -114,6 +115,11 @@ pub fn cleanup(value: &Receipt) -> Result<usize, String> {
     }
     let removed = disk::cleanup(&write, value)?;
     write.commit().map_err(|e| e.to_string())?;
+    STATE
+        .lock()
+        .map_err(|_| "History state lock poisoned".to_owned())?
+        .unconfirmed_removals
+        .remove(&value.logical);
     #[cfg(feature = "perf_metrics")]
     crate::perf_metrics::record(crate::perf_metrics::Event::LibraryCatalog {
         operation: "calibre_remove",

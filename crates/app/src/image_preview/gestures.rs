@@ -3,6 +3,15 @@
 macro_rules! script {
     () => {
         concat!(r#"  var contact=null;
+  function modalBlocked(){return !!window.__kaviActiveModal?.blocked;}
+  listen(window,'kavi:modal-state',function(){
+    cancelHold('modal');if(hold)stopHold(hold);hold=null;contact=null;suppressClick=false;
+    if(active){
+      var state=active,ids=Array.from(state.pointers.keys());
+      state.pointers.clear();state.sequence=null;state.gesture=null;
+      ids.forEach(function(id){try{if(state.stage.hasPointerCapture(id))state.stage.releasePointerCapture(id);}catch(_){}});
+    }
+  });
   function consume(e){ e.preventDefault();e.stopPropagation(); }
   function previewDown(s,e){
     if(!s.pointers.size){
@@ -31,6 +40,7 @@ macro_rules! script {
   }
   function toolbarTarget(target){return active && active.toolbar.contains(target);}
   listen(document,'pointerdown',function(e){
+    if(modalBlocked())return;
     if(e.pointerType==='mouse' && e.button!==0) return;
     if(e.isPrimary) suppressClick=false;
     if(!e.isPrimary)cancelHold('multitouch');
@@ -48,22 +58,26 @@ macro_rules! script {
     beginHold(e);
   },true);
   listen(document,'pointermove',function(e){
+    if(modalBlocked())return;
     moveHold(e);
     if(active && active.pointers.has(e.pointerId)) previewMove(active,e);
     if(contact && contact.id===e.pointerId && Math.hypot(e.clientX-contact.x,e.clientY-contact.y)>6) contact.moved=true;
     if(active) consume(e);
   },true);
   listen(document,'pointercancel',function(e){
+    if(modalBlocked())return;
     if(endHold(e,true))return;
     if(active && active.pointers.has(e.pointerId)) previewUp(active,e,true);
     if(contact && contact.id===e.pointerId){contact=null;suppressClick=true;}
     if(active) consume(e);
   },true);
   listen(document,'lostpointercapture',function(e){
+    if(modalBlocked())return;
     if(hold&&hold.id===e.pointerId)cancelHold('cancelled');
     if(active && active.pointers.has(e.pointerId)) previewUp(active,e,true);
   },true);
   listen(document,'pointerup',function(e){
+    if(modalBlocked())return;
     if(endHold(e,false))return;
     if(active && active.pointers.has(e.pointerId)){previewUp(active,e,false);consume(e);return;}
     var c=contact;
@@ -77,6 +91,7 @@ macro_rules! script {
     } else if(active) consume(e);
   },true);
   listen(document,'click',function(e){
+    if(modalBlocked())return;
     // The page gesture bridge deliberately dispatches this one menu action.
     // Leave suppression armed for the following browser click on the illustration.
     if(!active && e.target.closest && e.target.closest('.tap-center'))return;
@@ -84,9 +99,10 @@ macro_rules! script {
     if(e.defaultPrevented) return;
     if(active){if(toolbarTarget(e.target))return;close();consume(e);return;}
   },true);
-  listen(document,'wheel',function(e){cancelHold('scroll');if(active)consume(e)}, {capture:true,passive:false});
-  listen(document,'touchmove',function(e){if(active)consume(e)}, {capture:true,passive:false});
+  listen(document,'wheel',function(e){if(modalBlocked())return;cancelHold('scroll');if(active)consume(e)}, {capture:true,passive:false});
+  listen(document,'touchmove',function(e){if(modalBlocked())return;if(active)consume(e)}, {capture:true,passive:false});
   listen(document,'keydown',function(e){
+    if(modalBlocked())return;
     if(!active){
       if((e.key==='Enter' || e.key===' ') && e.target.closest && e.target.closest('button,[role=button]')) suppressClick=false;
       return;

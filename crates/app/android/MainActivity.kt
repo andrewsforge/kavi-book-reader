@@ -16,24 +16,39 @@ typealias BuildConfig = app.kavi.reader.BuildConfig
 class MainActivity : WryActivity() {
     private var rotationSurface: app.kavi.reader.UiRotation? = null
     private var restoredQuarterTurns = 0
-    private var deletionWebView: android.webkit.WebView? = null
+    private var modalWebView: android.webkit.WebView? = null
     private var readerResumed = false
-    private val deletionBack = object : androidx.activity.OnBackPressedCallback(false) {
+    private var modalOwner = ""
+    private var modalEpoch = 0L
+    private val modalBack = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            deletionWebView?.evaluateJavascript(
-                "document.querySelector('dialog[open]')?.dispatchEvent(new Event('cancel',{cancelable:true}));",
+            val expected = org.json.JSONObject.quote(modalOwner)
+            val epoch = modalEpoch
+            modalWebView?.evaluateJavascript(
+                "window.__kaviActiveModal?.cancel($expected,$epoch);",
                 null
             )
         }
     }
     override val handleBackNavigation: Boolean
-        get() = !deletionBack.isEnabled
+        get() = !modalBack.isEnabled
 
-    /** The native back owner is active only while a reader-owned modal is shown. */
-    inner class DeletionBackBridge {
+    /** Back captures the exact selected modal; a late callback cannot cancel its successor. */
+    inner class ModalBackBridge(private val source: android.webkit.WebView) {
         @android.webkit.JavascriptInterface
-        fun setActive(active: Boolean) {
-            runOnUiThread { deletionBack.isEnabled = active }
+        fun setOwner(owner: String, epoch: Long) {
+            if (epoch < 0L || epoch > 9007199254740991L) return
+            if (owner.isNotEmpty() && (owner.length > 64 ||
+                !owner.matches(Regex("kavi-modal-(deletion|format|update)-[1-9][0-9]{0,19}")))) return
+            runOnUiThread {
+                if (modalWebView !== source || epoch < modalEpoch ||
+                    (epoch == modalEpoch && owner != modalOwner)) return@runOnUiThread
+                modalOwner = owner
+                modalEpoch = epoch
+                modalBack.isEnabled = owner.isNotEmpty()
+                val accepted = org.json.JSONObject.quote(owner)
+                source.evaluateJavascript("window.__kaviActiveModal?.nativeReady($accepted,$epoch);", null)
+            }
         }
     }
 
@@ -41,7 +56,7 @@ class MainActivity : WryActivity() {
         restoredQuarterTurns = savedInstanceState?.getInt("kavi.ui.quarterTurns", 0) ?: 0
         delegate.setHandleNativeActionModesEnabled(false)
         super.onCreate(savedInstanceState)
-        onBackPressedDispatcher.addCallback(this, deletionBack)
+        onBackPressedDispatcher.addCallback(this, modalBack)
     }
 
     override fun onWebViewCreate(webView: android.webkit.WebView) {
@@ -49,8 +64,12 @@ class MainActivity : WryActivity() {
         rotationSurface?.close()
         rotationSurface = app.kavi.reader.UiRotation(this, webView, restoredQuarterTurns)
         rotationSurface?.setActive(readerResumed && window.decorView.hasWindowFocus())
-        deletionWebView = webView
-        webView.addJavascriptInterface(DeletionBackBridge(), "KaviDeletionBack")
+        modalWebView?.removeJavascriptInterface("KaviModalBack")
+        modalOwner = ""
+        modalEpoch = 0L
+        modalBack.isEnabled = false
+        modalWebView = webView
+        webView.addJavascriptInterface(ModalBackBridge(webView), "KaviModalBack")
         webView.addJavascriptInterface(app.kavi.reader.FontCatalog(), "KaviFonts")
     }
 
@@ -89,11 +108,14 @@ class MainActivity : WryActivity() {
     }
 
     override fun onDestroy() {
-        deletionWebView?.removeJavascriptInterface("KaviFonts")
+        modalWebView?.removeJavascriptInterface("KaviFonts")
         rotationSurface?.close()
         rotationSurface = null
-        deletionBack.isEnabled = false
-        deletionWebView = null
+        modalBack.isEnabled = false
+        modalOwner = ""
+        modalEpoch = 0L
+        modalWebView?.removeJavascriptInterface("KaviModalBack")
+        modalWebView = null
         super.onDestroy()
     }
 }

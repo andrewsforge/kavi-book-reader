@@ -1,5 +1,7 @@
 //! Browser geometry/origin capture and presentation of native destinations.
 pub(super) const SCRIPT: &str = r"
+function modalEpoch(){return window.__kaviActiveModal?.epoch||0;}
+function navigationAllowed(epoch){return !window.__kaviActiveModal?.blocked&&epoch===modalEpoch();}
 function captureOrigin(s){
   if(s.model.paged){
     const selection=document.getSelection(),node=selection?.anchorNode;
@@ -61,11 +63,11 @@ async function placeMatches(s){
   }
   return false;
 }
-async function reveal(s,hit){
-  if(!await placeMatches(s))return false;
+async function reveal(s,hit,epoch){
+  if(!navigationAllowed(epoch)||!await placeMatches(s)||!navigationAllowed(epoch))return false;
   if(s.model.paged){
     const page=hit.key[0];
-    if(Math.floor(page/(s.model.two?2:1))*(s.model.two?2:1)!==s.model.cur){s.moving=true;try{if(!await s.model.go(page))return false;}finally{s.moving=false;}}
+    if(Math.floor(page/(s.model.two?2:1))*(s.model.two?2:1)!==s.model.cur){s.moving=true;try{if(!await s.model.go(page,epoch))return false;}finally{s.moving=false;}}
   }else if(hit.id==='origin'&&s.originView?.node.isConnected){
     const view=s.originView,box=view.node.getBoundingClientRect(),offset=view.offset<0?view.offset:(view.height?view.offset/view.height*box.height:0);
     window.scrollTo(0,Math.max(0,scrollY+box.top+offset-headerBottom()));

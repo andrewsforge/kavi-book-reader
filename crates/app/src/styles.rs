@@ -1,5 +1,7 @@
 //! Styles of the Dioxus app and the table-of-contents panel.
 
+#[cfg(target_os = "android")]
+pub mod app_update;
 mod book_search;
 mod library;
 mod reader;

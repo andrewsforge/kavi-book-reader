@@ -9,6 +9,7 @@
 
     function allowed() {
         return !disposed && !failed && focused && root.isConnected && !document.hidden
+            && !window.__kaviActiveModal?.blocked
             && (!window.KaviUiRotation?.isActive || window.KaviUiRotation.isActive())
             && !reduced.matches && root.dataset.mediaBlocked !== 'true'
             && root.getClientRects().length > 0;
@@ -38,7 +39,7 @@
             if (reduced.matches) delete root.dataset.videoReady;
             // Hidden or covered media needs no stream or decoder. Keep only the
             // DOM node; the next visible surface starts its local stream once.
-            if ((!root.getClientRects().length || root.dataset.mediaBlocked === 'true')
+            if ((!root.getClientRects().length || root.dataset.mediaBlocked === 'true' || window.__kaviActiveModal?.blocked)
                 && video.hasAttribute('src')) {
                 video.removeAttribute('src');
                 video.load();
@@ -93,6 +94,7 @@
         window.removeEventListener('pageshow', focus);
         window.removeEventListener('kavi:cover', update);
         window.removeEventListener('kavi:window-state', update);
+        window.removeEventListener('kavi:modal-state', update);
         window.removeEventListener('kavi:welcome-detach', detach);
         root.removeEventListener('pointerup', update);
         reduced.removeEventListener('change', update);
@@ -114,6 +116,7 @@
     window.addEventListener('pageshow', focus);
     window.addEventListener('kavi:cover', update);
     window.addEventListener('kavi:window-state', update);
+    window.addEventListener('kavi:modal-state', update);
     window.addEventListener('kavi:welcome-detach', detach);
     root.addEventListener('pointerup', update);
     reduced.addEventListener('change', update);

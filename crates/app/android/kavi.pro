@@ -6,3 +6,4 @@
 -keep class app.kavi.reader.UiRotation { *; }
 -keep class app.kavi.reader.FontCatalog { *; }
 -keep class app.kavi.reader.auth.** { *; }
+-keep class app.kavi.reader.update.UpdateBridge { *; }

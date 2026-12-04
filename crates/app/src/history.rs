@@ -105,10 +105,16 @@ fn commit(
             if pending.change.metadata_only() {
                 continue;
             }
-            let mut pos: BookPos = table
-                .get(path.as_str())?
-                .and_then(|v| serde_json::from_str(v.value()).ok())
-                .unwrap_or_default();
+            let mut pos: BookPos = if let Some(value) = table.get(path.as_str())? {
+                let decoded = serde_json::from_str(value.value());
+                if pending.change.checked {
+                    decoded?
+                } else {
+                    decoded.unwrap_or_default()
+                }
+            } else {
+                BookPos::default()
+            };
             pending.change.apply(&mut pos);
             let json = serde_json::to_string(&pos)?;
             table.insert(path.as_str(), json.as_str())?;
@@ -132,7 +138,7 @@ fn commit(
     write.commit()?;
     #[cfg(all(debug_assertions, feature = "trace_logs"))]
     for (path, pending) in batch {
-        tracing::trace!(path, source = ?pending._source, sequence = pending.sequence,
+        tracing::trace!(path, source = ?pending.source, sequence = pending.sequence,
             page = ?pending.change.position.page, scroll = ?pending.change.position.scroll,
             last_open_updated = last.is_some(), elapsed_us = started.elapsed().as_micros(), "History committed");
     }

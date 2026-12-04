@@ -44,6 +44,7 @@ pub const BRIDGE_JS: &str = concat!(
   bridge.renderedW = 0;
   bridge.renderedH = 0;
   bridge.documentSeq = 0;
+  bridge.checkpointSettled = function(){ return renderingToken === 0 && !geometryPending; };
 ",
     view_mode_js!(),
     r"

@@ -36,6 +36,10 @@ fn start_search(
     fixed_page: Signal<u32>,
     fixed_page_count: Signal<Option<u32>>,
 ) {
+    let epoch = crate::app::modal::input_epoch();
+    if !crate::app::modal::allows_input(epoch) {
+        return;
+    }
     let query = query.trim().to_owned();
     if query.is_empty() {
         count.set(0);
@@ -44,10 +48,13 @@ fn start_search(
         document::eval(pdf_reader::find::clear_script());
         return;
     }
-    count.set(0);
-    current.set(0);
-    searching.set(true);
     spawn(async move {
+        if !crate::app::modal::allows_input(epoch) {
+            return;
+        }
+        count.set(0);
+        current.set(0);
+        searching.set(true);
         let Ok(script) = pdf_reader::find::search_script(&query) else {
             searching.set(false);
             return;
@@ -70,7 +77,7 @@ fn start_search(
                 current,
                 fixed_page,
                 fixed_page_count,
-                should_jump,
+                should_jump && crate::app::modal::allows_input(epoch),
             );
             if should_jump {
                 jumped = true;
@@ -91,10 +98,14 @@ fn step_match(
     fixed_page: Signal<u32>,
     fixed_page_count: Signal<Option<u32>>,
 ) {
-    if query.trim().is_empty() {
+    let epoch = crate::app::modal::input_epoch();
+    if query.trim().is_empty() || !crate::app::modal::allows_input(epoch) {
         return;
     }
     spawn(async move {
+        if !crate::app::modal::allows_input(epoch) {
+            return;
+        }
         let script = if next {
             pdf_reader::find::next_script()
         } else {
@@ -113,7 +124,7 @@ fn step_match(
                     current,
                     fixed_page,
                     fixed_page_count,
-                    true,
+                    crate::app::modal::allows_input(epoch),
                 );
                 break;
             }
@@ -156,7 +167,9 @@ pub fn PdfFindBar(
                 r#type: "search",
                 value: "{query_text}",
                 placeholder: i18n::tr("search.placeholder"),
-                oninput: move |e| query.set(e.value()),
+                oninput: move |e| {
+                    if crate::app::modal::allows_input(crate::app::modal::input_epoch()) { query.set(e.value()); }
+                },
                 onkeydown: move |e| {
                     if e.key() == Key::Enter {
                         start_search(
@@ -218,6 +231,7 @@ pub fn PdfFindBar(
             button {
                 title: i18n::tr("search.close"),
                 onclick: move |_| {
+                    if !crate::app::modal::allows_input(crate::app::modal::input_epoch()) { return; }
                     open.set(false);
                     query.set(String::new());
                     count.set(0);

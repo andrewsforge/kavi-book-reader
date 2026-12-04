@@ -24,6 +24,12 @@ macro_rules! css {
 .set-label { flex: 1 1 auto; min-width: 0; font-size: 1.04rem; }
 .set-ctl { display: flex; align-items: center; gap: .8rem; flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
 .set-val { flex: 0 0 auto; min-width: 4rem; text-align: right; color: var(--ui-muted); font-variant-numeric: tabular-nums; font-size: 1rem; }
+.set-update-card .set-update-check { min-block-size: 44px; max-inline-size: 100%; overflow-wrap: anywhere; }
+.set-update-card .set-update-toggle { cursor: pointer; }
+.set-update-card .set-update-toggle input { inline-size: 1.4rem; block-size: 1.4rem; accent-color: var(--ui-fg); }
+.set-update-card .set-update-check:focus-visible, .set-update-card input:focus-visible { outline: 2px solid var(--ui-fg); outline-offset: 3px; }
+.set-update-detail { display: block; color: var(--ui-muted); overflow-wrap: anywhere; margin-block-start: .22rem; }
+.set-update-status:not(:empty) { padding: .25rem 1.1rem .7rem; color: var(--ui-muted); }
 /* Round slider fine-tune buttons ‹ ›: step ±1 for manual adjustment. */
 .step-btn { flex-shrink: 0; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%;
     background: var(--seg-track); color: var(--ui-fg); font-size: 1.35rem; line-height: 1; cursor: pointer;

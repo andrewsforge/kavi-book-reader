@@ -1,5 +1,7 @@
 //! One serial history writer with a pending overlay for immediate reopening.
 
+#[cfg(target_os = "android")]
+pub mod barrier;
 pub mod deletion;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,6 +33,7 @@ pub(super) struct Change {
     pub position: BookPos,
     pub anchor: bool,
     pub opened: bool,
+    pub checked: bool,
     pub background: Option<super::background::Overrides>,
     pub pdf_view: Option<super::pdf_view::Mode>,
     pub calibre: Option<super::calibre::Entry>,
@@ -83,10 +86,48 @@ impl Change {
 
 #[derive(Clone)]
 pub(super) struct Pending {
-    // Coalesced records carry the latest enqueue's diagnostic identity.
-    pub _source: Source,
+    // Metadata-only updates retain the existing reading source.
+    pub source: Source,
     pub sequence: u64,
     pub change: Change,
+}
+
+impl Pending {
+    fn coalesce(previous: Option<&Self>, sequence: u64, source: Source, change: &Change) -> Self {
+        let mut merged = previous.map_or_else(Change::default, |entry| entry.change.clone());
+        let owner = if source.0 == "calibre_metadata" {
+            previous.map_or(source, |entry| entry.source)
+        } else {
+            if previous.is_some_and(|entry| entry.source != source) {
+                // Do not replay an old source's locator into the newly accepted book.
+                merged.position = BookPos::default();
+                merged.anchor = false;
+                merged.opened = false;
+            }
+            source
+        };
+        change.apply(&mut merged.position);
+        if change.background.is_some() {
+            merged.background.clone_from(&change.background);
+        }
+        if change.pdf_view.is_some() {
+            merged.pdf_view = change.pdf_view;
+        }
+        if change.calibre.is_some() {
+            merged.calibre.clone_from(&change.calibre);
+        }
+        if change.search.is_some() {
+            merged.search.clone_from(&change.search);
+        }
+        merged.anchor |= change.anchor;
+        merged.opened |= change.opened;
+        merged.checked |= change.checked;
+        Self {
+            source: owner,
+            sequence,
+            change: merged,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -104,6 +145,8 @@ struct State {
     closing: bool,
     // Position replies cannot revive a deleted path; a newly accepted open releases it.
     forgotten: BTreeSet<String>,
+    // A runtime deletion fence is not evidence that the disk cleanup committed.
+    unconfirmed_removals: BTreeSet<String>,
     // Logical Calibre fences cover every representation, including late opened=true writes.
     removed_calibre: BTreeSet<String>,
     removed_generation: BTreeMap<String, u64>,
@@ -118,6 +161,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     last_committed: 0,
     closing: false,
     forgotten: BTreeSet::new(),
+    unconfirmed_removals: BTreeSet::new(),
     removed_calibre: BTreeSet::new(),
     removed_generation: BTreeMap::new(),
     reopened_sources: BTreeMap::new(),
@@ -136,14 +180,21 @@ pub fn subscribe() -> watch::Receiver<Status> {
 }
 
 pub(super) fn enqueue(path: &str, source: Source, change: &Change) {
+    if enqueue_checked(path, source, change).is_none() {
+        #[cfg(all(debug_assertions, feature = "trace_logs"))]
+        tracing::debug!("History write was not admitted");
+    }
+}
+
+fn enqueue_checked(path: &str, source: Source, change: &Change) -> Option<u64> {
     if !crate::library::backend::calibre::identity::durable(path) {
-        return;
+        return None;
     }
     #[cfg(all(debug_assertions, feature = "trace_logs"))]
     let started = std::time::Instant::now();
-    let mut state = STATE.lock().unwrap();
+    let mut state = STATE.lock().ok()?;
     if state.closing || deletion::matches_removed(&state.removed_calibre, path) {
-        return;
+        return None;
     }
     let logical = path
         .rsplit_once("/format/")
@@ -154,16 +205,16 @@ pub(super) fn enqueue(path: &str, source: Source, change: &Change) {
         .copied()
         .unwrap_or(source);
     if source.0 != "calibre_metadata" && expected != source {
-        return;
+        return None;
     }
+    let sequence = state.sequence.checked_add(1)?;
     if state.forgotten.contains(path) {
         if !change.opened {
-            return;
+            return None;
         }
         state.forgotten.remove(path);
     }
-    state.sequence += 1;
-    let sequence = state.sequence;
+    state.sequence = sequence;
     if let Some(search) = &change.search {
         // Pending position updates must not replay older fields after metadata enrichment.
         let prefix = format!("{path}/format/");
@@ -186,33 +237,10 @@ pub(super) fn enqueue(path: &str, source: Source, change: &Change) {
             }
         }
     }
-    let mut merged = state
-        .accepted
-        .get(path)
-        .map_or_else(Change::default, |p| p.change.clone());
-    change.apply(&mut merged.position);
-    if change.background.is_some() {
-        merged.background.clone_from(&change.background);
-    }
-    if change.pdf_view.is_some() {
-        merged.pdf_view = change.pdf_view;
-    }
-    if change.calibre.is_some() {
-        merged.calibre.clone_from(&change.calibre);
-    }
-    if change.search.is_some() {
-        merged.search.clone_from(&change.search);
-    }
-    merged.anchor |= change.anchor;
-    merged.opened |= change.opened;
+    let pending = Pending::coalesce(state.accepted.get(path), sequence, source, change);
     if change.opened {
         state.last = Some((sequence, path.to_owned()));
     }
-    let pending = Pending {
-        _source: source,
-        sequence,
-        change: merged,
-    };
     state.accepted.insert(path.to_owned(), pending.clone());
     let _coalesced = state.pending.insert(path.to_owned(), pending).is_some();
     let start = !status().borrow().running;
@@ -232,6 +260,7 @@ pub(super) fn enqueue(path: &str, source: Source, change: &Change) {
     if start {
         tokio::task::spawn_blocking(run);
     }
+    Some(sequence)
 }
 
 /// Enqueue one captured book's backdrop through the existing ordered writer.
@@ -445,7 +474,7 @@ fn run() {
                 #[cfg(all(debug_assertions, feature = "trace_logs"))]
                 for (path, pending) in batch {
                     tracing::warn!(
-                        path, source = ?pending._source, sequence = pending.sequence,
+                        path, source = ?pending.source, sequence = pending.sequence,
                         error = %_error, "History write failed"
                     );
                 }
@@ -470,13 +499,20 @@ pub fn forget(path: &str) -> Result<(), String> {
             .map_err(|_| "History state lock poisoned".to_owned())?;
         state.sequence += 1;
         state.forgotten.insert(path.to_owned());
+        state.unconfirmed_removals.insert(path.to_owned());
         state.pending.remove(path);
         state.accepted.remove(path);
         if state.last.as_ref().is_some_and(|(_, value)| value == path) {
             state.last = None;
         }
     }
-    super::forget_disk(path)
+    super::forget_disk(path)?;
+    STATE
+        .lock()
+        .map_err(|_| "History state lock poisoned".to_owned())?
+        .unconfirmed_removals
+        .remove(path);
+    Ok(())
 }
 
 pub(super) fn position(path: &str) -> Option<BookPos> {
@@ -495,7 +531,7 @@ pub(super) fn position(path: &str) -> Option<BookPos> {
         pending.change.apply(&mut pos);
         #[cfg(all(debug_assertions, feature = "trace_logs"))]
         tracing::trace!(
-            path, source = ?pending._source, sequence = pending.sequence,
+            path, source = ?pending.source, sequence = pending.sequence,
             page = ?pos.page, scroll = ?pos.scroll, "History pending restore"
         );
         return Some(pos);

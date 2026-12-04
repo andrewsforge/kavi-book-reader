@@ -70,6 +70,7 @@ pub const PAGINATOR_ANIM_JS: &str = r"
     return null;
   }
   function commitNow(dir){
+    if(window.__kaviActiveModal?.blocked)return false;
     var api = window.__kaviPag || {};
     if(api.commit){ return api.commit(dir); }
     if(dir === 'next' && window.kaviNext){ window.kaviNext(); return true; }
@@ -90,7 +91,7 @@ pub const PAGINATOR_ANIM_JS: &str = r"
     // reported with the commit's terminal result, a boolean or its promise.
     var req = T.request;
     var turn = req && req.dir === nd && req.animator == null ? req.turn : 0;
-    if(turn){ req.animator = turn; }
+    if(turn){ req.animator = turn; req.committing = true; }
     var outcome;
     try { outcome = commitNow(nd); } catch (_) { outcome = false; }
     Promise.resolve(outcome).then(function(ok){ settle(turn, nd, !!ok); }, function(){ settle(turn, nd, false); });
@@ -131,6 +132,9 @@ pub const PAGINATOR_ANIM_JS: &str = r"
     if(!req || req.dir !== normalDir(dir) || req.animator != null){ return 0; }
     req.animator = req.turn;
     return req.turn;
+  };
+  window.kaviTurnCommitting = function(turn){
+    var req=T.request;if(req && req.turn===turn)req.committing=true;
   };
   window.kaviTurnSettled = function(turn, dir, committed){ settle(turn, normalDir(dir), !!committed); };
   // Every committed fixed turn is reported to the native side, whether or not a
@@ -191,11 +195,25 @@ pub const PAGINATOR_ANIM_JS: &str = r"
       if(S.request === req){ S.request = null; }
     });
   }
-  function launchPreparedTurn(nd, req){
+  if(!window.__kaviTurnModalBound){
+    window.__kaviTurnModalBound=true;
+    window.addEventListener('kavi:modal-state',function(){
+      var state=window.__kaviTurnState,req=state&&state.request;
+      if(req&&(req.target!=null||req.committing))return; // Preserve an already accepted commit and its acknowledgement.
+      if(req){req.cancelled=true;state.request=null;}
+      if(window.__kaviSlideAbort)window.__kaviSlideAbort();
+      if(window.__kaviCurlAbort)window.__kaviCurlAbort();
+    });
+  }
+  function launchPreparedTurn(nd, req, epoch){
+    if(window.__kaviActiveModal?.blocked||(window.__kaviActiveModal?.epoch||0)!==epoch){releaseRequest(req);return;}
     if(req && T.request !== req){ return; }
     startTurn(nd);
   }
-  window.kaviRequestTurn = function(dir){
+  window.kaviRequestTurn = function(dir, expectedEpoch){
+    if(window.__kaviActiveModal?.blocked)return;
+    var epoch=window.__kaviActiveModal?.epoch||0;
+    if(expectedEpoch!=null && expectedEpoch!==epoch)return;
     P = window.__kaviPag || (window.__kaviPag = {});
     var nd = normalDir(dir);
     if(!nd){ return; }
@@ -208,17 +226,17 @@ pub const PAGINATOR_ANIM_JS: &str = r"
     }
     var ready = prepareTurn(nd);
     if(ready === true){
-      launchPreparedTurn(nd, req);
+      launchPreparedTurn(nd, req, epoch);
       return;
     }
     if(ready && typeof ready.then === 'function'){
       ready.then(function(ok){
-        if(ok){ launchPreparedTurn(nd, req); }
+        if(ok){ launchPreparedTurn(nd, req, epoch); }
         else { releaseRequest(req); }
       }).catch(function(){ releaseRequest(req); });
       return;
     }
-    if(ready){ launchPreparedTurn(nd, req); }
+    if(ready){ launchPreparedTurn(nd, req, epoch); }
     else { releaseRequest(req); }
   };
 })();

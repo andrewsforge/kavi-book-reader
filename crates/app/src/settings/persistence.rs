@@ -2,6 +2,31 @@
 
 use super::{db_path, Settings, KEY, TABLE};
 use redb::Database;
+use sha2::{Digest, Sha256};
+
+/// Fingerprint of the exact acknowledged serialized Settings value.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Receipt([u8; 32]);
+
+impl Receipt {
+    fn of(encoded: &str) -> Self {
+        Self(Sha256::digest(encoded.as_bytes()).into())
+    }
+}
+
+/// Fingerprint a live device settings snapshot using the same persisted projection.
+#[cfg(target_os = "android")]
+#[must_use]
+#[cfg_attr(
+    all(debug_assertions, feature = "trace_logs"),
+    tracing::instrument(skip_all)
+)]
+pub fn fingerprint(settings: &Settings) -> Option<Receipt> {
+    serde_json::to_string(settings)
+        .ok()
+        .as_deref()
+        .map(Receipt::of)
+}
 
 /// Storage phase identifiers intentionally omit paths, credentials and raw JSON.
 #[derive(Clone, Copy, Debug)]
@@ -35,7 +60,7 @@ pub(super) fn read() -> Result<Option<Settings>, Failure> {
         .transpose()
 }
 
-pub(super) fn write(settings: &Settings) -> Result<(), Failure> {
+pub(super) fn write(settings: &Settings) -> Result<Receipt, Failure> {
     let path = db_path().ok_or(Failure::Profile)?;
     let json = serde_json::to_string(settings).map_err(|_| Failure::Encode)?;
     let db = Database::create(path).map_err(|_| Failure::Open)?;
@@ -46,7 +71,8 @@ pub(super) fn write(settings: &Settings) -> Result<(), Failure> {
             .insert(KEY, json.as_str())
             .map_err(|_| Failure::Write)?;
     }
-    write.commit().map_err(|_| Failure::Write)
+    write.commit().map_err(|_| Failure::Write)?;
+    Ok(Receipt::of(&json))
 }
 
 #[allow(

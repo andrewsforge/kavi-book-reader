@@ -58,6 +58,7 @@ pub const SLIDE_JS: &str = r"
     return P.anim === 'Slide' || (P.anim === 'Curl' && (!window.__kaviCurlTurn || P.curlForceSlide));
   }
   function commitPage(dir, P){
+    if(window.__kaviActiveModal?.blocked)return false;
     if(P.commit){ return P.commit(dir); }
     if(dir === 'next' && window.kaviNext){ window.kaviNext(); return true; }
     if(dir === 'prev' && window.kaviPrev){ window.kaviPrev(); return true; }
@@ -126,6 +127,7 @@ pub const SLIDE_JS: &str = r"
       st.root.getAttribute('data-kavi-source')!==st.source ||
       st.owner.currentIndex()!==st.page)){release(st,false);return;}
     st.phase = 'commit';
+    if(st.turn && window.kaviTurnCommitting)window.kaviTurnCommitting(st.turn);
     var outcome;
     try { outcome = commitPage(st.dir,st.owner); } catch (_) { outcome = false; }
     Promise.resolve(outcome).then(function(ok){ release(st, !!ok); }, function(){ release(st, false); });
@@ -239,6 +241,7 @@ pub const SLIDE_JS: &str = r"
     return st;
   }
   function start(dir, drag){
+    if(window.__kaviActiveModal?.blocked)return false;
     dir = normalDir(dir);
     if(!dir || !inPagedMode()){ return false; }
     var P = pag();
@@ -258,6 +261,7 @@ pub const SLIDE_JS: &str = r"
     return true;
   }
   function followGesture(){
+    if(window.__kaviActiveModal?.blocked)return;
     var P = pag(), g = P.gesture;
     if(!modeAllowsSlide(P) || !g || g.released || !g.dir){ return; }
     var dir = normalDir(g.dir);
@@ -304,9 +308,11 @@ pub const SLIDE_JS: &str = r"
   // Finish a previous reflow settle before capturing the next page contact.
   // Fixed-layout keeps its existing cache-owned document ordering.
   window.addEventListener('pointerdown', function(e){
+    if(window.__kaviActiveModal?.blocked)return;
     if(!pag().fixed && active && e.target && e.target.closest && e.target.closest('#kavi-pages'))snapActive();
   },true);
   document.addEventListener('pointerdown', function(e){
+    if(window.__kaviActiveModal?.blocked)return;
     if(!pag().fixed)return;
     clearFixedFallback(pag());
     if(!active){ return; }
@@ -316,6 +322,7 @@ pub const SLIDE_JS: &str = r"
     followGesture();
   }, true);
   document.addEventListener('pointerup', function(e){
+    if(window.__kaviActiveModal?.blocked)return;
     var P = pag(), g = P.gesture, hadActive = !!active;
     if(!P.fixed && (!g || !g.released || g.pointer!==e.pointerId))return;
     var cancelled = !!(g && g.cancelled);

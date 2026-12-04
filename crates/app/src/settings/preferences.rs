@@ -1,5 +1,8 @@
 //! Serializable reader preferences and compatibility defaults.
 
+#[cfg(target_os = "android")]
+pub mod automatic_update;
+
 use serde::{Deserialize, Serialize};
 
 /// Screen orientation on mobile platforms.

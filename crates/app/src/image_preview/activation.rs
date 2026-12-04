@@ -22,7 +22,7 @@ macro_rules! script {
     listeners.push([target,name,callback,options]);
   }
   function blocked(){
-    return !!document.querySelector('.kavi-flip-stage,.kavi-slide-overlay,.menu-shade,.settings-sheet,.library,.picker-shade,.toc-sheet,.lib-form,.lib-menu');
+    return !!window.__kaviActiveModal?.blocked || !!document.querySelector('.kavi-flip-stage,.kavi-slide-overlay,.menu-shade,.settings-sheet,.library,.picker-shade,.toc-sheet,.lib-form,.lib-menu');
   }
   function stopHold(c){
     if(c.timer!==null){clearTimeout(c.timer);c.timer=null;}
@@ -47,7 +47,7 @@ macro_rules! script {
   function currentHold(c){
     var img=c.image,p=window.__kaviPag,r=img.getBoundingClientRect();
     return hold===c && !c.cancelled && !active && bodyImage(img)===img &&
-      !blocked() && document.visibilityState==='visible' && scrollX===c.scrollX && scrollY===c.scrollY &&
+      !blocked() && c.modalEpoch===(window.__kaviActiveModal?.epoch||0) && document.visibilityState==='visible' && scrollX===c.scrollX && scrollY===c.scrollY &&
       (img.currentSrc||img.src)===c.url && img.getAttribute('src')===c.src &&
       img.getAttribute('srcset')===c.srcset && img.getAttribute('sizes')===c.sizes &&
       resourceIdentity(c.root,c.url)===c.resource && c.root.firstChild===c.head &&
@@ -62,7 +62,7 @@ macro_rules! script {
     var paged=!!img.closest('#kavi-pages'),root=paged?document.getElementById('kavi-pages'):img.closest('.page');
     var url=img.currentSrc||img.src,resource=resourceIdentity(root,url),p=window.__kaviPag;
     if(!resource)return;
-    var c=hold={id:e.pointerId,image:img,root:root,head:root.firstChild,resource:resource,paged:paged,
+    var c=hold={id:e.pointerId,image:img,root:root,head:root.firstChild,resource:resource,paged:paged,modalEpoch:window.__kaviActiveModal?.epoch||0,
       pag:p,epoch:p&&p.rustEpoch,url:url,src:img.getAttribute('src'),srcset:img.getAttribute('srcset'),
       sizes:img.getAttribute('sizes'),rect:img.getBoundingClientRect(),x:e.clientX,y:e.clientY,
       scrollX:scrollX,scrollY:scrollY,distance:0,tapTravel:0,cancelled:false,invalidated:false,accepted:false,timer:null,observer:null,resize:null};

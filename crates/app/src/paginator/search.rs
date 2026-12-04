@@ -12,7 +12,7 @@ macro_rules! script {
     return {paged:paged,ready:!paged||(P.isReady()&&!!n),mapped:!!lookup&&(!paged||(P.isReady()&&!!n&&n.done&&lookup.source===n.token.source)),
       signature:paged?(n&&n.done?(n.sig||'native')+':'+n.token.request+':'+n.token.epoch:null):'scroll',
       lookup:lookup,cur:P.cur,two:P.two,columns:searchColumns,
-      go:function(page){if(window.__kaviPag!==P||!P.native)return Promise.resolve(false);return presentPage(page);}};
+      go:function(page,epoch){if(window.__kaviActiveModal?.blocked||(window.__kaviActiveModal?.epoch||0)!==epoch||window.__kaviPag!==P||!P.native)return Promise.resolve(false);return presentPage(page);}};
   };
 "
     };

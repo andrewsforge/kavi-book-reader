@@ -3,6 +3,13 @@
     <!-- Default permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The updater owns its own progress UI; the system transfer remains private. -->
+    <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" />
+    <!-- Android still controls source trust and any required installation confirmation. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Optional update notices never grant permission to install packages. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Local library: direct std::fs access to device folders
          (side-load reader; no Play Store with its restrictions on this permission). -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
@@ -35,6 +42,19 @@
             <meta-data android:name="android.accounts.AccountAuthenticator"
                 android:resource="@xml/kavi_authenticator" />
         </service>
+        <receiver android:name="app.kavi.reader.update.DownloadReceiver"
+            android:exported="true"
+            android:permission="android.permission.SEND_DOWNLOAD_COMPLETED_INTENTS">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name="app.kavi.reader.update.InstallResultReceiver" android:exported="false" />
+        <receiver android:name="app.kavi.reader.update.PackageReplacedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <activity android:configChanges="orientation|screenLayout|screenSize|keyboardHidden" android:exported="true"
             android:launchMode="singleTask"
             android:label="Kavi Reader" android:name="dev.dioxus.main.MainActivity"

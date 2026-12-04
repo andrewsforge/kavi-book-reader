@@ -39,7 +39,9 @@ attach(owner){
   this.detach(active&&active.owner);
   const root=document.querySelector('.library');
   if(!root||root.dataset.libraryOwner!==String(owner))return;
-  let selected=null,contact=null,timer=null,suppressed=null,cancelledContact=false;
+  let selected=null,contact=null,timer=null,suppressed=null,cancelledContact=false,modalContact=null;
+  const blocked=()=>!!window.__kaviActiveModal?.blocked;
+  const modalEpoch=()=>window.__kaviActiveModal?.epoch||0;
 ",
     observation!(
         r"
@@ -65,9 +67,17 @@ attach(owner){
     contact=null;
   }
   function cancel(){if(contact){suppressed=contact.card;cancelledContact=true;}end('cancelled');}
+  function modalChanged(){
+    const previous=contact;
+    if(previous)modalContact={id:previous.id,card:previous.card};
+    end('cancelled');suppressed=null;cancelledContact=false;
+    if(previous){try{if(previous.target.hasPointerCapture(previous.id))previous.target.releasePointerCapture(previous.id);}catch(_){}}
+  }
   function down(e){
+    if(blocked())return;
     if(e.pointerType==='mouse'&&e.button!==0)return;
     if(!e.isPrimary){cancel();return;}
+    modalContact=null;
     end('released');suppressed=null;cancelledContact=false;
     const card=e.target.closest&&e.target.closest('.lib-book');
     if(!card||!root.contains(card)){clear();return;}
@@ -75,13 +85,13 @@ attach(owner){
     if(card.dataset.deletable!=='true')return;
     if(e.target.closest('.lib-delete-hit'))return;
     if(e.isTrusted&&e.target.setPointerCapture)e.target.setPointerCapture(e.pointerId);
-    const c=contact={id:e.pointerId,card:card,x:e.clientX,y:e.clientY,distance:0};
+    const c=contact={id:e.pointerId,target:e.target,card:card,x:e.clientX,y:e.clientY,distance:0,epoch:modalEpoch()};
 ",
     observation!("c.time=performance.now();c.observed=false;"),
     r"
     timer=setTimeout(function(){
       timer=null;
-      if(contact!==c||!card.isConnected||document.visibilityState!=='visible')return;
+      if(blocked()||c.epoch!==modalEpoch()||contact!==c||!card.isConnected||document.visibilityState!=='visible')return;
       reveal(card);suppressed=card;
 ",
     observation!("c.observed=true;observe(c,'accepted');"),
@@ -89,17 +99,24 @@ attach(owner){
     },600);
   }
   function move(e){
+    if(blocked()||(contact&&contact.epoch!==modalEpoch())){modalChanged();return;}
     const c=contact;if(!c||e.pointerId!==c.id)return;
     c.distance=Math.max(c.distance,Math.hypot(e.clientX-c.x,e.clientY-c.y));
     if(c.distance>10)cancel();
   }
   function up(e){if(contact&&e.pointerId===contact.id){move(e);end('released');}}
   function click(e){
+    if(blocked())return;
+    if(modalContact&&e.detail!==0&&modalContact.card.contains(e.target)
+      &&(!(e.pointerId>0)||e.pointerId===modalContact.id)){
+      modalContact=null;e.preventDefault();e.stopImmediatePropagation();return;
+    }
     if(suppressed&&suppressed.contains(e.target)){
       suppressed=null;e.preventDefault();e.stopImmediatePropagation();
     }
   }
   function context(e){
+    if(blocked())return;
     const card=e.target.closest&&e.target.closest('.lib-book');if(!card||!root.contains(card))return;
     if(card.dataset.deletable!=='true'){clear();return;}
     e.preventDefault();e.stopPropagation();
@@ -108,6 +125,8 @@ attach(owner){
     }
   }
   function key(e){
+    if(blocked())return;
+    if(e.key==='Enter'||e.key===' '){modalContact=null;suppressed=null;}
     const card=e.target.closest&&e.target.closest('.lib-book');if(!card||!root.contains(card))return;
     if(card.dataset.deletable!=='true')return;
     if(e.key==='Escape'){e.preventDefault();clear();suppressed=null;card.querySelector('.lib-open-hit')?.focus();return;}
@@ -124,6 +143,7 @@ attach(owner){
   document.addEventListener('visibilitychange',cancel,true);
   document.addEventListener('scroll',cancel,true);
   window.addEventListener('blur',cancel);
+  window.addEventListener('kavi:modal-state',modalChanged);
   root.addEventListener('click',click,true);
   root.addEventListener('contextmenu',context,true);
   root.addEventListener('keydown',key,true);
@@ -134,6 +154,7 @@ attach(owner){
     document.removeEventListener('lostpointercapture',cancel,true);document.removeEventListener('scroll',cancel,true);
     document.removeEventListener('visibilitychange',cancel,true);
     window.removeEventListener('blur',cancel);
+    window.removeEventListener('kavi:modal-state',modalChanged);
     root.removeEventListener('click',click,true);root.removeEventListener('contextmenu',context,true);
     root.removeEventListener('keydown',key,true);
   }};

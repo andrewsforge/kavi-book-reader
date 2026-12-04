@@ -46,7 +46,14 @@ pub(crate) fn Handle(panel: Panel, on_close: EventHandler<()>) -> Element {
     }
 }
 
-/// Keep pointer movement local to the browser; send only terminal close intent.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CloseIntent {
+    close: bool,
+    epoch: u64,
+}
+
+/// Keep pointer movement local to the browser; validate the terminal input epoch.
 #[cfg_attr(
     all(debug_assertions, feature = "trace_logs"),
     tracing::instrument(skip_all)
@@ -61,11 +68,19 @@ fn mount(owner: u64, panel: Panel, on_close: EventHandler<()>) {
             "const overlayOwner={owner},overlayKind='{}';\n{script}",
             panel.token()
         ));
-        while let Ok(close) = eval.recv::<bool>().await {
-            if !close {
+        while let Ok(intent) = eval.recv::<CloseIntent>().await {
+            if !intent.close {
                 break;
             }
-            on_close.call(());
+            let accepted = crate::app::modal::allows_input(intent.epoch);
+            if eval.send(accepted).is_err() {
+                #[cfg(all(debug_assertions, feature = "trace_logs"))]
+                tracing::debug!("Overlay dismissal acknowledgement channel closed");
+                break;
+            }
+            if accepted {
+                on_close.call(());
+            }
         }
     });
 }

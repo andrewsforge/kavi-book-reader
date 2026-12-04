@@ -131,7 +131,9 @@ function failure(s,error){
   s.busy=false;s.phase='failed';CSS.highlights?.delete('kavi-book-search');status(s,'failed');
 }
 async function submit(s){
-  if(!current(s)||s.phase!=='entry')return;
+  const epoch=modalEpoch();
+  if(!current(s)||s.phase!=='entry'||!navigationAllowed(epoch))return;
+  s.navigationEpoch=epoch;
 ",
     perf_event!(start),
     r"
@@ -154,21 +156,23 @@ async function submit(s){
     ),
     r"
     s.phase='results';s.busy=false;
-    await step(s,1,true);
+    await step(s,1,true,epoch);
 ",
     perf_event!(end),
     r"
   }catch(error){failure(s,error);}
 }
-async function step(s,direction,initial=false){
-  if(!current(s)||s.phase!=='results'||s.busy)return;
-  const previousStatus=s.status;
+async function step(s,direction,initial=false,epoch=modalEpoch()){
+  if(!current(s)||s.phase!=='results'||s.busy||(!initial&&!navigationAllowed(epoch)))return;
+  s.navigationEpoch=epoch;
+  const previousStatus=initial?(s.hits.length?'':'none'):s.status;
   s.busy=true;status(s,'searching');const previous=s.selected;
   try{
     if(!await placeMatches(s))return;
+    if(!navigationAllowed(epoch)){await paint(s);return;}
     const hit=choose(s,direction>0,initial);
     if(hit){
-      if(!await reveal(s,hit))return;
+      if(!await reveal(s,hit,epoch))return;
       s.selected=hit;await paint(s);s.busy=false;status(s,'');
 ",
     trace_event!(
@@ -177,7 +181,7 @@ async function step(s,direction,initial=false){
     ),
     r"
     }else{
-      if(!s.selected){if(!await reveal(s,originHit(s)))return;}
+      if(!s.selected){if(!await reveal(s,originHit(s),epoch))return;}
       await paint(s);s.busy=false;status(s,s.hits.length?(direction>0?'end':'beginning'):'none');
 ",
     trace_event!(
@@ -188,7 +192,7 @@ async function step(s,direction,initial=false){
     }
   }catch(error){
     s.selected=previous;
-    if(current(s))try{await reveal(s,previous||originHit(s));}catch(restoreError){
+    if(current(s))try{await reveal(s,previous||originHit(s),epoch);}catch(restoreError){
 ",
     trace_event!("'restore-error'", "{message:String(restoreError)}"),
     r"
@@ -209,11 +213,11 @@ function requestRefresh(s){
     positionPanel(s);
     if(s.phase!=='results')return;
     if(s.busy){s.pendingRefresh=true;return;}
-    const previousStatus=s.status,old=s.orderSignature;
+    const previousStatus=s.status,old=s.orderSignature,epoch=s.navigationEpoch;
     s.busy=true;status(s,'searching');
     try{
       if(!await placeMatches(s))return;
-      if(!await reveal(s,s.selected||originHit(s)))return;
+      if(navigationAllowed(epoch)&&!await reveal(s,s.selected||originHit(s),epoch)&&navigationAllowed(epoch))return;
       await paint(s);s.busy=false;status(s,old!==s.orderSignature?(s.hits.length?'':'none'):previousStatus);
     }catch(error){failure(s,error);}
     finally{if(current(s)&&s.busy){s.busy=false;status(s,previousStatus);}if(current(s)&&s.pendingRefresh){s.pendingRefresh=false;requestRefresh(s);}else if(current(s)&&s.pendingPaint){s.pendingPaint=false;s.onScroll();}}

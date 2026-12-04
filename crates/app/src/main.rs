@@ -7,6 +7,7 @@
 //! Without an argument, resume the last book or show the welcome screen.
 
 mod app;
+mod app_update;
 mod book_backdrop;
 mod book_loader;
 mod book_open;

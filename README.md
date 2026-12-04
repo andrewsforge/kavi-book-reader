@@ -77,6 +77,18 @@ apply to fixed PDF pages. There is no cross-device synchronization.
 
 No sample books or personal libraries are bundled. Use your own files.
 
+## Update on Android
+
+Install the first updater-enabled APK normally from [GitHub Releases](https://github.com/andrewsforge/kavi-book-reader/releases), over the existing project-signed app. An older version without the updater cannot install it automatically. Do not uninstall or clear your data.
+
+Use **Settings → Application updates → Check for updates** even with automatic
+checks off. Manual checks respect the short repeat limit and GitHub's rate
+limits. When enabled, automatic checks run about once every 24 hours while
+Kavi Reader is active, not continuously or in the background. One dialog shows
+the available version; nothing downloads without your consent.
+
+Kavi Reader verifies the chosen APK and saves your reading position and settings before handing the update to Android. If Android asks for permission to install from Kavi Reader or shows its own confirmation, follow that screen. Update notifications are optional. If Android closes the app, open Kavi Reader normally to return to your saved place; unattended installation and automatic return are not guaranteed.
+
 ## Build and source
 
 The application is written in Rust with Dioxus. Its Rust ebook engine handles

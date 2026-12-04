@@ -24,6 +24,21 @@ export PATH="$JAVA_HOME/bin:$PATH"
 # (/usr/lib/android-sdk/...) — override it with the working NDK from $ANDROID_HOME.
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
 
+# Match the manifest's minimum API for native code; dx can otherwise link at API 28.
+NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android24-clang"
+export CXX_aarch64_linux_android="$NDK_BIN/aarch64-linux-android24-clang++"
+export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
+export CC_x86_64_linux_android="$NDK_BIN/x86_64-linux-android24-clang"
+export CXX_x86_64_linux_android="$NDK_BIN/x86_64-linux-android24-clang++"
+export AR_x86_64_linux_android="$NDK_BIN/llvm-ar"
+export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$CC_x86_64_linux_android"
+if [ ! -x "$CC_aarch64_linux_android" ] || [ ! -x "$CC_x86_64_linux_android" ]; then
+    echo "The pinned Linux Android NDK toolchain is missing" >&2
+    exit 2
+fi
+
 # Keep host account/workspace paths out of panic locations and native metadata.
 # Apply to dependencies as well as the application; source paths retain neutral
 # identities for diagnostics without exposing the build machine's user name.
@@ -116,6 +131,9 @@ rm -f "$RES/mipmap-anydpi-v26/ic_launcher.xml" \
 echo "— Kotlin authenticator (system account storage, P-011)"
 mkdir -p "$APP_DIR/app/src/main/kotlin/app/kavi/reader/auth"
 cp "$ROOT/crates/app/android/auth/"*.kt "$APP_DIR/app/src/main/kotlin/app/kavi/reader/auth/"
+# JNI-only installed package identity for the application update workflow.
+mkdir -p "$APP_DIR/app/src/main/kotlin/app/kavi/reader/update"
+cp "$ROOT/crates/app/android/update/"*.kt "$APP_DIR/app/src/main/kotlin/app/kavi/reader/update/"
 # Screen-blanking control (FLAG_KEEP_SCREEN_ON on the UI thread).
 cp "$ROOT/crates/app/android/ScreenControl.kt" "$APP_DIR/app/src/main/kotlin/app/kavi/reader/"
 # WebView visual-state callback for fixed-layout (PDF) presentation readiness.

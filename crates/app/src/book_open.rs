@@ -176,6 +176,9 @@ pub fn use_open(mut signals: Signals) -> Actions {
         }
     });
     let open = use_callback(move |path: String| {
+        if crate::app::modal::checkpoint_pending() {
+            return;
+        }
         if signals
             .deleting
             .peek()

@@ -14,17 +14,26 @@ pub fn Overlay(
     loading: Signal<Option<(String, String)>>,
     error: Signal<Option<(String, String)>>,
 ) -> Element {
-    if let Some(choices) = (opening.formats)() {
-        return rsx! { Selector { choices, opening } };
-    }
-    if (opening.retaining)() && (loading().is_some() || error().is_some()) {
+    let choices = (opening.formats)();
+    if choices.is_some() || ((opening.retaining)() && (loading().is_some() || error().is_some())) {
+        let label = if choices.is_some() {
+            tr("calibre.choose_format")
+        } else {
+            tr("calibre.download")
+        };
         let message = error().map(|(message, _)| message);
+        // Keep the same modal lease while selection becomes transfer progress or an error.
         return rsx! {
-            Modal { on_cancel: move |()| opening.cancel.call(()),
-                if let Some(message) = message { p { role: "alert", "{message}" } }
-                else { div { class: "spinner" } p { {tr("common.loading")} } {progress(opening)} }
-                div { class: "lib-delete-buttons",
-                    button { class: "lib-delete-cancel", onclick: move |_| opening.cancel.call(()), {tr("common.close")} }
+            Modal { label, on_cancel: move |()| opening.cancel.call(()),
+                if let Some(choices) = choices {
+                    Selector { choices, opening }
+                } else {
+                    if let Some(message) = message { p { role: "alert", "{message}" } }
+                    else { div { class: "spinner" } p { {tr("common.loading")} } {progress(opening)} }
+                    div { class: "lib-delete-buttons",
+                        button { class: "lib-delete-cancel", r#type: "button", autofocus: true,
+                            "data-modal-cancel": "true", {tr("common.close")} }
+                    }
                 }
             }
         };
@@ -79,40 +88,40 @@ fn Selector(choices: Choices, opening: Actions) -> Element {
     });
     let logical = choices.record.identity.locator().to_owned();
     rsx! {
-        Modal { on_cancel: move |()| opening.cancel.call(()),
-            h2 { {tr("calibre.choose_format")} }
-            p { "{choices.record.card.title}" }
-            if missing { p { role: "alert", {tr("calibre.format_missing")} } }
-            div { class: "set-seg", style: "display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin:.8rem 0;",
-                for format in choices.record.formats.iter().filter(|format| format.supported && format.url.is_some()) {
-                    button {
-                        class: if selected().as_deref() == Some(format.name.as_str()) { "seg on" } else { "seg" },
-                        aria_pressed: selected().as_deref() == Some(format.name.as_str()),
-                        onclick: { let name = format.name.clone(); move |_| selected.set(Some(name.clone())) },
-                        "{format.name.to_ascii_uppercase()}"
-                    }
+        h2 { {tr("calibre.choose_format")} }
+        p { "{choices.record.card.title}" }
+        if missing { p { role: "alert", {tr("calibre.format_missing")} } }
+        div { class: "set-seg", style: "display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin:.8rem 0;",
+            for format in choices.record.formats.iter().filter(|format| format.supported && format.url.is_some()) {
+                button {
+                    class: if selected().as_deref() == Some(format.name.as_str()) { "seg on" } else { "seg" },
+                    r#type: "button", aria_pressed: selected().as_deref() == Some(format.name.as_str()),
+                    onclick: { let name = format.name.clone(); move |_| selected.set(Some(name.clone())) },
+                    "{format.name.to_ascii_uppercase()}"
                 }
             }
-            div { class: "lib-delete-buttons",
-                button { class: "lib-delete-cancel", onclick: move |_| opening.cancel.call(()), {tr("lib.delete.cancel")} }
-                button { class: "set-btn", disabled: selected().is_none(),
-                    onclick: move |_| { if let Some(format) = selected() { opening.open_named.call((format!("{logical}/format/{format}"), choices.record.card.title.clone(), choices.record.card.authors.clone())); } },
-                    {tr("calibre.read")}
-                }
+        }
+        div { class: "lib-delete-buttons",
+            button { class: "lib-delete-cancel", r#type: "button", autofocus: true,
+                "data-modal-cancel": "true", {tr("lib.delete.cancel")} }
+            button { class: "set-btn", r#type: "button", disabled: selected().is_none(),
+                onclick: move |_| { if let Some(format) = selected() { opening.open_named.call((format!("{logical}/format/{format}"), choices.record.card.title.clone(), choices.record.card.authors.clone())); } },
+                {tr("calibre.read")}
             }
         }
     }
 }
 
 #[component]
-fn Modal(children: Element, on_cancel: EventHandler<()>) -> Element {
-    use_drop(|| {
-        document::eval("window.KaviDeletionBack?.setActive(false);");
-    });
+fn Modal(label: String, children: Element, on_cancel: EventHandler<()>) -> Element {
+    let cancel = use_callback(move |()| on_cancel.call(()));
+    let Some(lease) = crate::app::modal::use_dialog(crate::app::modal::Owner::Format) else {
+        return rsx! {};
+    };
+    let id = lease.id();
     rsx! {
-        dialog { id: "kavi-format-dialog", class: "lib-delete-dialog", aria_label: tr("calibre.choose_format"),
-            onmounted: move |_| { document::eval("const dialog=document.getElementById('kavi-format-dialog');if(dialog&&!dialog.open){dialog.addEventListener('cancel',event=>event.preventDefault());dialog.showModal();dialog.querySelector('button')?.focus();window.KaviDeletionBack?.setActive(true);}"); },
-            oncancel: move |event| { event.prevent_default(); on_cancel.call(()); },
+        dialog { id: "{id}", class: "lib-delete-dialog", aria_label: label,
+            onmounted: move |_| lease.mount(cancel),
             {children}
         }
     }

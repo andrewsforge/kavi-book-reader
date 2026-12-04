@@ -54,6 +54,8 @@ dioxus = { version = "0.7", features = ["mobile"] }
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 ndk-context = "0.1"
+# Atomic private-file publication and a suspend-aware monotonic clock, without new unsafe code.
+rustix = { version = "=1.1.4", features = ["fs", "time"] }
 
 [features]
 # trace logs only in a debug build. Double feature flag in the code:

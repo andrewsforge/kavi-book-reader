@@ -8,9 +8,14 @@ use std::sync::Mutex;
 
 use redb::TableDefinition;
 mod persistence;
+#[cfg(target_os = "android")]
+pub use persistence::fingerprint;
+pub use persistence::Receipt as SaveReceipt;
 mod preferences;
 pub mod reading_mode;
 
+#[cfg(target_os = "android")]
+pub use preferences::automatic_update;
 pub use preferences::{LibraryDef, LibrarySort, Orientation, PageAnim, Settings};
 
 const TABLE: TableDefinition<&str, &str> = TableDefinition::new("settings");
@@ -394,12 +399,12 @@ pub fn initial_library(s: &Settings) -> Option<u32> {
 }
 
 /// Save initialized settings without overwriting an unreadable profile.
-/// Storage failures are reported through the configured diagnostic mode, not panics.
+/// Returns the exact value's receipt only after commit; a refusal or failure returns `None`.
 #[cfg_attr(
     all(debug_assertions, feature = "trace_logs"),
     tracing::instrument(skip_all)
 )]
-pub fn save(settings: &Settings) {
+pub fn save(settings: &Settings) -> Option<SaveReceipt> {
     #[cfg(all(debug_assertions, feature = "trace_logs"))]
     tracing::debug!(
         body_spacing = settings.line_height,
@@ -408,10 +413,16 @@ pub fn save(settings: &Settings) {
         settings.bg_image
     );
     if settings.reading_mode != reading_mode::Initialization::Ready || settings.save_blocked {
-        return;
+        return None;
     }
     match persistence::write(settings) {
-        Ok(()) => persistence::report("save", true, None),
-        Err(error) => persistence::report("save", false, Some(error)),
+        Ok(receipt) => {
+            persistence::report("save", true, None);
+            Some(receipt)
+        }
+        Err(error) => {
+            persistence::report("save", false, Some(error));
+            None
+        }
     }
 }

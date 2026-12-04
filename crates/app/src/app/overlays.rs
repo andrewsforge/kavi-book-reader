@@ -60,40 +60,56 @@ pub(super) fn view(
     rsx! {
         {notices(save_warning, !show_welcome && is_fixed && !fixed_has_text)}
         if !show_welcome {
-            div { class: "tap-center", onclick: move |_| menu_open.set(!menu_open()) }
+            div { class: "tap-center", onclick: move |_| {
+                if super::modal::allows_input(super::modal::input_epoch()) { menu_open.set(!menu_open()); }
+            } }
         }
         if !show_welcome && is_fixed && fixed_has_text && pdf_find_open() {
             pdf_reader::find_bar::PdfFindBar { open: pdf_find_open, fixed_page, fixed_page_count }
         }
         if !show_welcome && menu_open() {
-            div { class: "menu-shade", onclick: move |_| menu_open.set(false) }
+            div { class: "menu-shade", onclick: move |_| {
+                if super::modal::allows_input(super::modal::input_epoch()) { menu_open.set(false); }
+            } }
             div { class: "menu-sheet",
                 div { class: "menu-title", "{display_title}" }
                 div { style: "font-size:.78rem;text-align:center;color:var(--ui-muted);", {i18n::tr(if backdrop.editing_book() { "book_backdrop.book" } else { "book_backdrop.global" })} }
                 div { class: "menu-row",
                     if has_toc {
                         button { title: i18n::tr("menu.toc"),
-                            onclick: move |_| { toc_open.set(true); menu_open.set(false); }, "📑" }
+                            onclick: move |_| {
+                                if !super::modal::allows_input(super::modal::input_epoch()) { return; }
+                                toc_open.set(true); menu_open.set(false);
+                            }, "📑" }
                     }
                     if !show_welcome && book_search::eligible(book) {
                         button { title: i18n::tr("book_search.title"),
-                            onclick: move |_| { menu_open.set(false); book_search::open(); }, "🔍" }
+                            onclick: move |_| {
+                                if !super::modal::allows_input(super::modal::input_epoch()) { return; }
+                                menu_open.set(false); book_search::open();
+                            }, "🔍" }
                     }
                     if is_fixed && fixed_has_text {
                         button { title: i18n::tr("search.button"),
-                            onclick: move |_| { pdf_find_open.set(true); menu_open.set(false); }, "🔍" }
+                            onclick: move |_| {
+                                if !super::modal::allows_input(super::modal::input_epoch()) { return; }
+                                pdf_find_open.set(true); menu_open.set(false);
+                            }, "🔍" }
                     }
                     if is_reflow { {mode_buttons(backdrop, menu_open)} }
-                    if effective_paged {
-                        button { title: i18n::tr("menu.prev"), onclick: move |_| { document::eval("window.kaviRequestTurn&&window.kaviRequestTurn('prev')"); }, "◄" }
-                        button { title: i18n::tr("menu.next"), onclick: move |_| { document::eval("window.kaviRequestTurn&&window.kaviRequestTurn('next')"); }, "►" }
-                    }
+                    if effective_paged { {page_buttons()} }
                     if is_reflow { {font_buttons(backdrop)} }
                     {rotation::button()}
                     button { title: i18n::tr("menu.settings"),
-                        onclick: move |_| { settings_open.set(true); menu_open.set(false); }, "⚙" }
+                        onclick: move |_| {
+                            if !super::modal::allows_input(super::modal::input_epoch()) { return; }
+                            settings_open.set(true); menu_open.set(false);
+                        }, "⚙" }
                     button { title: i18n::tr("menu.libraries"),
-                        onclick: move |_| { lib_open.set(true); menu_open.set(false); },
+                        onclick: move |_| {
+                            if !super::modal::allows_input(super::modal::input_epoch()) { return; }
+                            lib_open.set(true); menu_open.set(false);
+                        },
                         svg { class: "menu-ico-svg", view_box: "0 0 24 24", width: "24", height: "24",
                             g { fill: "currentColor",
                                 rect { x: "3", y: "4", width: "3.4", height: "16", rx: ".7" }
@@ -103,25 +119,50 @@ pub(super) fn view(
                             }
                         }
                     }
-                    if !show_welcome && book.content.is_some() {
-                        button { title: i18n::tr("menu.close_book"),
-                            onclick: move |_| close_book(&signals, overlays, opening),
-                            svg { class: "menu-ico-svg", view_box: "0 0 24 24", width: "24", height: "24",
-                                g { fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round",
-                                    path { d: "M6.2 4.7h8.3a3.3 3.3 0 0 1 3.3 3.3v11.3H9.2a3 3 0 0 1-3-3V4.7z" }
-                                    path { d: "M9.3 4.7v14.6" }
-                                    path { d: "M12 9h2.2" }
-                                    circle { cx: "17.2", cy: "6.8", r: "3.1" }
-                                    path { d: "M16.1 5.7l2.2 2.2M18.3 5.7l-2.2 2.2" }
-                                }
-                            }
-                        }
-                    }
+                    if !show_welcome && book.content.is_some() { {close_button(&signals, overlays, opening)} }
                 }
             }
         }
         if settings_open() {
             settings_panel::SettingsPanel { cfg, backdrop, on_close: move |()| settings_open.set(false), is_fixed }
+        }
+    }
+}
+
+fn page_buttons() -> Element {
+    rsx! {
+        button { title: i18n::tr("menu.prev"), onclick: move |_| {
+            let epoch = super::modal::input_epoch();
+            if super::modal::allows_input(epoch) { document::eval(&format!("window.kaviRequestTurn?.('prev',{epoch})")); }
+        }, "◄" }
+        button { title: i18n::tr("menu.next"), onclick: move |_| {
+            let epoch = super::modal::input_epoch();
+            if super::modal::allows_input(epoch) { document::eval(&format!("window.kaviRequestTurn?.('next',{epoch})")); }
+        }, "►" }
+    }
+}
+
+fn close_button(
+    signals: &reader::Signals,
+    overlays: Signals,
+    opening: book_open::Actions,
+) -> Element {
+    // The callback retains signal handles after this render borrow ends.
+    let signals = *signals;
+    rsx! {
+        button { title: i18n::tr("menu.close_book"),
+            onclick: move |_| {
+                if super::modal::allows_input(super::modal::input_epoch()) { close_book(&signals, overlays, opening); }
+            },
+            svg { class: "menu-ico-svg", view_box: "0 0 24 24", width: "24", height: "24",
+                g { fill: "none", stroke: "currentColor", stroke_width: "1.8", stroke_linecap: "round", stroke_linejoin: "round",
+                    path { d: "M6.2 4.7h8.3a3.3 3.3 0 0 1 3.3 3.3v11.3H9.2a3 3 0 0 1-3-3V4.7z" }
+                    path { d: "M9.3 4.7v14.6" }
+                    path { d: "M12 9h2.2" }
+                    circle { cx: "17.2", cy: "6.8", r: "3.1" }
+                    path { d: "M16.1 5.7l2.2 2.2M18.3 5.7l-2.2 2.2" }
+                }
+            }
         }
     }
 }
@@ -134,14 +175,20 @@ fn mode_buttons(state: crate::book_backdrop::State, mut menu: Signal<bool>) -> E
         button {
             disabled: !editable,
             title: if editing.paged { i18n::tr("menu.scroll") } else { i18n::tr("menu.paged") },
-            onclick: move |_| { state.edit_reading(crate::book_backdrop::ReadingEdit::Paged(!state.editing().paged)); menu.set(false); },
+            onclick: move |_| {
+                if !super::modal::allows_input(super::modal::input_epoch()) { return; }
+                state.edit_reading(crate::book_backdrop::ReadingEdit::Paged(!state.editing().paged)); menu.set(false);
+            },
             if editing.paged { "📜" } else { "📖" }
         }
         if editing.paged {
             button {
                 disabled: !editable,
                 title: if editing.two_col { i18n::tr("menu.one_page") } else { i18n::tr("menu.spread") },
-                onclick: move |_| { state.edit_reading(crate::book_backdrop::ReadingEdit::TwoCol(!state.editing().two_col)); menu.set(false); },
+                onclick: move |_| {
+                    if !super::modal::allows_input(super::modal::input_epoch()) { return; }
+                    state.edit_reading(crate::book_backdrop::ReadingEdit::TwoCol(!state.editing().two_col)); menu.set(false);
+                },
                 if editing.two_col { "1" } else { "2" }
             }
         }
@@ -152,8 +199,12 @@ fn mode_buttons(state: crate::book_backdrop::State, mut menu: Signal<bool>) -> E
 fn font_buttons(state: crate::book_backdrop::State) -> Element {
     let editable = !state.editing_book() || state.ready();
     rsx! {
-        button { disabled: !editable, title: i18n::tr("menu.font_smaller"), onclick: move |_| state.edit_reading(crate::book_backdrop::ReadingEdit::SizeBody(state.editing().size_body.saturating_sub(1).max(12))), "A−" }
-        button { disabled: !editable, title: i18n::tr("menu.font_larger"), onclick: move |_| state.edit_reading(crate::book_backdrop::ReadingEdit::SizeBody(state.editing().size_body.saturating_add(1).min(40))), "A+" }
+        button { disabled: !editable, title: i18n::tr("menu.font_smaller"), onclick: move |_| {
+            if super::modal::allows_input(super::modal::input_epoch()) { state.edit_reading(crate::book_backdrop::ReadingEdit::SizeBody(state.editing().size_body.saturating_sub(1).max(12))); }
+        }, "A−" }
+        button { disabled: !editable, title: i18n::tr("menu.font_larger"), onclick: move |_| {
+            if super::modal::allows_input(super::modal::input_epoch()) { state.edit_reading(crate::book_backdrop::ReadingEdit::SizeBody(state.editing().size_body.saturating_add(1).min(40))); }
+        }, "A+" }
     }
 }
 

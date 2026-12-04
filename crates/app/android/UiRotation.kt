@@ -22,7 +22,19 @@ class UiRotation(
     var quarterTurns: Int = Math.floorMod(initialQuarterTurns, 4)
         private set
     private var closed = false
+    private var focusKey = Any()
     @Volatile private var active = false
+
+    companion object {
+        // Written on the main thread; never retain an Activity or WebView here.
+        @Volatile private var focusedReader: Any? = null
+
+        /** Read the same window-focus gate immediately before a native side effect. */
+        internal fun hasFocusedReader(): Boolean = focusedReader != null
+
+        /** Identify one uninterrupted foreground interval without retaining the window. */
+        internal fun focusedReaderKey(): Any? = focusedReader
+    }
 
     init {
         addView(webView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -40,6 +52,12 @@ class UiRotation(
     fun setActive(value: Boolean) {
         if (closed || active == value) return
         active = value
+        if (value) {
+            focusKey = Any()
+            focusedReader = focusKey
+        } else if (focusedReader === focusKey) {
+            focusedReader = null
+        }
         webView.evaluateJavascript("window.dispatchEvent(new Event('kavi:window-state'));", null)
     }
 
@@ -82,6 +100,7 @@ class UiRotation(
     /** Release the bridge together with its Activity, including queued requests. */
     fun close() {
         active = false
+        if (focusedReader === focusKey) focusedReader = null
         closed = true
         webView.removeJavascriptInterface("KaviUiRotation")
     }

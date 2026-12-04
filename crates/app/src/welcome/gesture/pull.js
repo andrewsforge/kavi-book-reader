@@ -1,6 +1,7 @@
 (() => {
     const root = document.querySelector(`[data-welcome-owner="${welcomeOwner}"]`);
-    const send = value => { try { dioxus.send(value); } catch (_) {} };
+    const modalEpoch = () => window.__kaviActiveModal?.epoch || 0;
+    const send = (value, epoch = modalEpoch()) => { try { dioxus.send({resume: value, epoch}); } catch (_) {} };
     if (!root) { send(false); return; }
     const layer = root.querySelector('.welcome-artwork');
     const plane = root.querySelector('.welcome-gesture');
@@ -11,7 +12,8 @@
     let offset = 0;
     const initial = root.getBoundingClientRect();
     let width = initial.width, height = initial.height;
-    const disabled = () => root.dataset.gestureDisabled === 'true' || !root.isConnected;
+    const disabled = () => !!window.__kaviActiveModal?.blocked
+        || root.dataset.gestureDisabled === 'true' || !root.isConnected;
     const paint = value => {
         offset = value;
         layer.style.transform = `translateY(${-value}px)`;
@@ -22,12 +24,15 @@
         function cleanup() {
             window.removeEventListener('click', click, true);
             window.removeEventListener('pointerdown', cleanup, true);
+            window.removeEventListener('kavi:modal-state', cleanup);
         }
         function click(event) {
+            if (window.__kaviActiveModal?.blocked) { cleanup(); return; }
             event.preventDefault(); event.stopImmediatePropagation(); cleanup();
         }
         window.addEventListener('click', click, true);
         window.addEventListener('pointerdown', cleanup, true);
+        window.addEventListener('kavi:modal-state', cleanup);
     }
     function releaseCapture(id) {
         try { if (plane.hasPointerCapture(id)) plane.releasePointerCapture(id); } catch (_) {}
@@ -67,12 +72,12 @@
             .map(icon => icon.getBoundingClientRect().top);
         const threshold = bottom - Math.min(...tops);
         if (!(threshold > 0)) return;
-        active = { id: event.pointerId, x: event.clientX, y: event.clientY, threshold };
+        active = { id: event.pointerId, x: event.clientX, y: event.clientY, threshold, epoch: modalEpoch() };
         try { plane.setPointerCapture(event.pointerId); } catch (_) { cancel(); }
     }
     function move(event) {
         if (!active || active.id !== event.pointerId) return;
-        if (disabled()) { cancel(); return; }
+        if (disabled() || active.epoch !== modalEpoch()) { cancel(); return; }
         const up = active.y - event.clientY;
         const dx = Math.abs(event.clientX - active.x);
         const travel = up > dx * 1.25 ? up : 0;
@@ -93,7 +98,7 @@
         releaseCapture(event.pointerId);
         returnHome();
         if (consumed) suppressClick();
-        if (resume) send(true);
+        if (resume) send(true, previous.epoch);
     }
     function interrupted(event) {
         if (!pointers.delete(event.pointerId)) return;
@@ -111,6 +116,13 @@
     }
     function blur() { pointers.clear(); cancel(); }
     function visibility() { if (document.hidden) blur(); }
+    function modalChanged() {
+        const previous = active;
+        active = null; pointers.clear(); consumed = false;
+        if (previous) releaseCapture(previous.id);
+        if (spring) { const previousSpring = spring; spring = null; previousSpring.cancel(); }
+        paint(0);
+    }
     const mutations = new MutationObserver(() => { if (active && disabled()) cancel(); });
     mutations.observe(root, { attributes: true, attributeFilter: ['data-gesture-disabled'] });
     const resize = new ResizeObserver(() => {
@@ -134,6 +146,7 @@
         window.removeEventListener('pointercancel', interrupted, true);
         window.removeEventListener('pointerdown', otherPointer, true);
         window.removeEventListener('blur', blur);
+        window.removeEventListener('kavi:modal-state', modalChanged);
         document.removeEventListener('visibilitychange', visibility);
         root.removeEventListener('lostpointercapture', lostCapture, true);
         window.removeEventListener('kavi:welcome-detach', detach);
@@ -145,6 +158,7 @@
     window.addEventListener('pointercancel', interrupted, true);
     window.addEventListener('pointerdown', otherPointer, true);
     window.addEventListener('blur', blur);
+    window.addEventListener('kavi:modal-state', modalChanged);
     document.addEventListener('visibilitychange', visibility);
     root.addEventListener('lostpointercapture', lostCapture, true);
     window.addEventListener('kavi:welcome-detach', detach);

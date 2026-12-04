@@ -28,8 +28,9 @@ export JAVA_HOME=/absolute/path/to/openjdk-21
 bash scripts/android-build.sh release --unsigned
 ```
 
-The local build script compiles both arm64 and x86_64 in release mode, customizes
-the generated scaffold with the application icons, native classes and notices,
+On Linux the build script compiles arm64 and x86_64 in release mode with the
+pinned native API 24, matching the Android manifest. It customizes the generated
+scaffold with the application icons, native classes and notices,
 and places the unsigned APK in dist/. No project signing credentials are read
 in unsigned mode. An unsigned APK cannot be installed over a signed application.
 Project signing is a separate private workflow; its existing identity is retained.
@@ -45,3 +46,9 @@ release.json records versionName and versionCode for the next source snapshot.
 Tags use vMAJOR.MINOR.PATCH and must agree with that record. Android versionCode
 is MAJOR * 10000 + MINOR * 100 + PATCH. Publication/tagging is not automatic;
 each external commit or push requires separate owner approval.
+
+The Android updater discovers only the official published stable GitHub Release,
+not this branch or release.json alone. Its universal signed APK is named
+`kavi-reader-vMAJOR.MINOR.PATCH-release.apk` and accompanied by `SHA256SUMS`.
+The ordinary signed release must keep the existing signing identity. A local or
+differently signed build is not an update to an official APK.

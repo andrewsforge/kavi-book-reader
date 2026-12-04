@@ -1,7 +1,7 @@
 (() => {
     const grip = document.querySelector(`[data-overlay-owner="${overlayOwner}"]`);
     const panel = grip?.closest(overlayKind === 'settings' ? '.settings-sheet' : '.library');
-    if (!panel) { dioxus.send(false); return; }
+    if (!panel) { dioxus.send({close: false, epoch: window.__kaviActiveModal?.epoch || 0}); return; }
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const initialTranslate = panel.style.translate;
     let contact = null, animation = null, disposed = false, closing = false, committed = false, offset = 0;
@@ -9,13 +9,17 @@
     const alive = () => !disposed && panel.isConnected && grip.isConnected;
     const foreground = () => !document.hidden
         && (!window.KaviUiRotation?.isActive || window.KaviUiRotation.isActive());
+    const modalEpoch = () => window.__kaviActiveModal?.epoch || 0;
     function covered() {
-        return !!document.querySelector('.picker-shade, #kavi-delete-dialog[open]')
+        return !!window.__kaviActiveModal?.blocked || !!document.querySelector('.picker-shade')
             || (overlayKind === 'settings' && !!document.querySelector('.library'));
     }
-    function send(value) {
-        try { dioxus.send(value); }
-        catch (error) { if (!disposed) console.warn('Overlay close channel unavailable', error); }
+    function send(value, epoch = modalEpoch()) {
+        try { dioxus.send({close: value, epoch}); return true; }
+        catch (error) {
+            if (!disposed) console.warn('Overlay close channel unavailable', error);
+            return false;
+        }
     }
     function paint(value) {
         offset = value;
@@ -44,32 +48,43 @@
             window.removeEventListener('click', click, true);
             window.removeEventListener('pointerdown', cleanup, true);
             window.removeEventListener('keydown', cleanup, true);
+            window.removeEventListener('kavi:modal-state', cleanup);
         }
         function click(event) {
+            if (window.__kaviActiveModal?.blocked) { cleanup(); return; }
             if (event.detail === 0 || (event.pointerId > 0 && event.pointerId !== id)) return;
             event.preventDefault(); event.stopImmediatePropagation(); cleanup();
         }
         window.addEventListener('click', click, true);
         window.addEventListener('pointerdown', cleanup, true);
         window.addEventListener('keydown', cleanup, true);
+        window.addEventListener('kavi:modal-state', cleanup);
     }
-    function close(travel) {
-        if (!alive() || !foreground() || covered()) {
+    function close(travel, epoch) {
+        if (!alive() || !foreground() || covered() || epoch !== modalEpoch()) {
             closing = false; restore();
             /* observe:cancelled */
             return;
         }
         closing = false; committed = true;
-        /* observe:committed */
-        send(true);
+        if (!send(true, epoch)) { committed = false; restore(); return; }
+        dioxus.recv().then(accepted => {
+            if (!alive()) return;
+            if (accepted === true) {
+                /* observe:committed */
+            } else {
+                committed = false; restore();
+                /* observe:cancelled */
+            }
+        }).catch(() => { if (alive()) { committed = false; restore(); } });
     }
-    function settle(target, commit, travel) {
+    function settle(target, commit, travel, epoch) {
         const start = offset;
         stopAnimation();
         closing = commit;
         delete grip.dataset.dragging;
         if (reduced.matches || typeof panel.animate !== 'function') {
-            if (commit) { paint(target); close(travel); } else restore();
+            if (commit) { paint(target); close(travel, epoch); } else restore();
             return;
         }
         paint(target);
@@ -81,7 +96,7 @@
         current.finished.then(() => {
             if (animation !== current || !alive()) return;
             animation = null;
-            if (commit) close(travel); else restore();
+            if (commit) close(travel, epoch); else restore();
         }).catch(() => { /* Cancellation owns cleanup and never closes the panel. */ });
     }
     function cancel(reason) {
@@ -101,7 +116,7 @@
         if (contact || animation || closing || committed || !alive() || !foreground() || covered()
             || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
         const bounds = panel.getBoundingClientRect();
-        contact = { id: event.pointerId, x: event.clientX, y: event.clientY, locked: false,
+        contact = { id: event.pointerId, x: event.clientX, y: event.clientY, locked: false, epoch: modalEpoch(),
             threshold: Math.min(96, Math.max(48, bounds.height * .15)),
             exit: Math.max(0, innerHeight - bounds.top) + 1 };
         try { grip.setPointerCapture(event.pointerId); }
@@ -111,6 +126,7 @@
     function move(event) {
         const current = contact;
         if (!current || current.id !== event.pointerId) return;
+        if (covered() || current.epoch !== modalEpoch()) { cancel('modal'); return; }
         const dx = event.clientX - current.x, dy = event.clientY - current.y;
         if (!current.locked) {
             if (Math.hypot(dx, dy) < 8) return;
@@ -135,10 +151,10 @@
             return;
         }
         if (current.locked && travel >= current.threshold) {
-            settle(Math.max(current.exit, travel), true, travel);
+            settle(Math.max(current.exit, travel), true, travel, current.epoch);
         } else {
             /* observe:released */
-            if (current.locked) settle(0, false, travel); else restore();
+            if (current.locked) settle(0, false, travel, current.epoch); else restore();
         }
     }
     function otherPointer(event) {
@@ -151,6 +167,7 @@
     function blur() { cancel('hidden'); }
     function visibility() { if (!foreground()) cancel('hidden'); }
     function motionChanged() { cancel('motion'); }
+    function modalChanged() { cancel('modal'); }
     const resize = new ResizeObserver(() => {
         if (width !== panel.clientWidth || height !== panel.clientHeight) {
             width = panel.clientWidth; height = panel.clientHeight; resized();
@@ -169,6 +186,7 @@
         window.removeEventListener('resize', resized);
         window.removeEventListener('blur', blur);
         window.removeEventListener('kavi:window-state', visibility);
+        window.removeEventListener('kavi:modal-state', modalChanged);
         window.removeEventListener('kavi:overlay-detach', detach);
         document.removeEventListener('visibilitychange', visibility);
         reduced.removeEventListener('change', motionChanged);
@@ -183,6 +201,7 @@
     window.addEventListener('resize', resized);
     window.addEventListener('blur', blur);
     window.addEventListener('kavi:window-state', visibility);
+    window.addEventListener('kavi:modal-state', modalChanged);
     window.addEventListener('kavi:overlay-detach', detach);
     document.addEventListener('visibilitychange', visibility);
     reduced.addEventListener('change', motionChanged);

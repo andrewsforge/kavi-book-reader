@@ -29,7 +29,8 @@ pub const GESTURE_JS: &str = concat!(
     observation!("  var swipeStarted=0;\n"),
     r"
   var captureThreshold=6;
-  var selectTimer=null, selecting=false;
+  var selectTimer=null, selecting=false, selectionEpoch=0;
+  function modalBlocked(){return !!window.__kaviActiveModal?.blocked;}
   var selectDelay=450, selectMoveThreshold=10;
   var fixedPointers=new Map(), pinching=false, panning=false, pinchGesture=false;
 
@@ -82,14 +83,14 @@ pub const GESTURE_JS: &str = concat!(
   // leaf, and Y movement has no independent next/previous meaning.
   function grip(){
     var P=pag(), box=pageBox(), columns=P.columnCount?P.columnCount():1,root=document.getElementById('kavi-pages');
-    return {pag:P, root:root, source:root.getAttribute('data-kavi-source'), epoch:P.rustEpoch,
+    return {pag:P, root:root, source:root.getAttribute('data-kavi-source'), epoch:P.rustEpoch,modalEpoch:window.__kaviActiveModal?.epoch||0,
       page:P.currentIndex?P.currentIndex():0, columns:columns, mode:P.anim,
       frame:{left:box.left,top:box.top,width:Math.max(1,box.width),height:box.height,columns:columns},
       dir:columns>1?(tapX<box.left+box.width/2?'prev':'next'):null};
   }
   function gripCurrent(){
     var P=pag();
-    return owner && !P.fixed && owner.pag===P && owner.root===document.getElementById('kavi-pages') &&
+    return !modalBlocked() && owner && owner.modalEpoch===(window.__kaviActiveModal?.epoch||0) && !P.fixed && owner.pag===P && owner.root===document.getElementById('kavi-pages') &&
       owner.root.isConnected && owner.epoch===P.rustEpoch && owner.mode===P.anim &&
       owner.source===owner.root.getAttribute('data-kavi-source') &&
       owner.page===(P.currentIndex?P.currentIndex():0) && !P.rustWaiting && !P.layoutSettling;
@@ -118,6 +119,15 @@ pub const GESTURE_JS: &str = concat!(
     if(dragging)abortReaderDrag();
   }
   window.__kaviCancelReaderGesture=cancelReaderGesture;
+  window.addEventListener('kavi:modal-state',function(){
+    var fixed=fixedMode()||selecting||pinching||panning||fixedPointers.size>0;
+    cancelReaderGesture();moves=[];
+    if(fixed){
+      cancelSelectingNow();resetFixedInteraction();
+      if(window.__kaviPdfText?.disable)window.__kaviPdfText.disable();
+      if(window.__kaviPdfCache?.endSelecting)window.__kaviPdfCache.endSelecting();
+    }
+  });
   function cornerFor(x, y){
     var box=owner?owner.frame:pageBox(), midX=box.left + box.width / 2, midY=box.top + box.height / 2;
     var side=x < midX ? 'left' : 'right';
@@ -139,6 +149,7 @@ pub const GESTURE_JS: &str = concat!(
     };
   }
   function requestTurn(dir){
+    if(modalBlocked())return;
     if(window.kaviRequestTurn){ window.kaviRequestTurn(dir); return; }
     var P=pag();
     if(P.commit){ P.commit(dir); return; }
@@ -148,108 +159,13 @@ pub const GESTURE_JS: &str = concat!(
   function clearSelectTimer(){
     if(selectTimer){ clearTimeout(selectTimer); selectTimer=null; }
   }
-  function fixedMode(){ return !!pag().fixed; }
-  function zoom(){
-    return window.__kaviPdfZoom || {};
-  }
-  function zoomIsFit(){
-    var z=zoom();
-    return !z.isFit || z.isFit();
-  }
-  function firstFixedPointer(){
-    var out=null;
-    fixedPointers.forEach(function(value, key){ if(!out){ out={id:key, p:value}; } });
-    return out;
-  }
-  function fixedPointerPair(){
-    var pair=[];
-    fixedPointers.forEach(function(value){ if(pair.length<2){ pair.push(value); } });
-    return pair.length === 2 ? pair : null;
-  }
-  function cancelSelectingNow(){
-    if(!selecting){ return; }
-    selecting=false;
-    if(window.__kaviPdfText && window.__kaviPdfText.disable){
-      window.__kaviPdfText.disable();
-    }
-    if(window.__kaviPdfCache && window.__kaviPdfCache.endSelecting){
-      window.__kaviPdfCache.endSelecting();
-    }
-  }
-  function beginPanningAt(x, y){
-    var cache=window.__kaviPdfCache, z=zoom();
-    if(!cache || !cache.beginPanning || !z.panStart || zoomIsFit()){ return false; }
-    if(!cache.beginPanning()){ return false; }
-    z.panStart(x, y);
-    panning=true;
-    return true;
-  }
-  function endPanning(){
-    if(!panning){ return; }
-    panning=false;
-    if(zoom().panEnd){ zoom().panEnd(); }
-    if(window.__kaviPdfCache && window.__kaviPdfCache.endPanning){
-      window.__kaviPdfCache.endPanning();
-    }
-  }
-  function endPinching(){
-    if(!pinching){ return; }
-    pinching=false;
-    if(zoom().pinchEnd){ zoom().pinchEnd(); }
-    if(window.__kaviPdfCache && window.__kaviPdfCache.endPinching){
-      window.__kaviPdfCache.endPinching();
-    }
-  }
-  // Force the fixed-layout gesture layer back to a clean idle state. A pinch on some
-  // WebViews drops the SECOND finger's pointerup/pointercancel, leaving a phantom
-  // entry in fixedPointers and the page cache stuck in 'pinching'/'panning'. From
-  // then on every touch is counted as a 2-finger pinch, beginPinching fails on the
-  // non-idle cache, and nothing pans or turns -- the reader looks frozen. Resetting
-  // both the JS flags and the cache interaction mode lets input recover.
-  function resetFixedInteraction(){
-    fixedPointers.clear();
-    if(pinching && zoom().pinchCancel){ zoom().pinchCancel(); }
-    pinching=false; panning=false; pinchGesture=false; pointerId=null;
-    var cache=window.__kaviPdfCache;
-    if(cache){ if(cache.endPinching){ cache.endPinching(); } if(cache.endPanning){ cache.endPanning(); } }
-  }
-  function beginSelecting(){
-    var cache=window.__kaviPdfCache, text=window.__kaviPdfText;
-    if(!cache || !cache.beginSelecting || !text || !text.enable || !text.anchorAt){ return false; }
-    if(!cache.beginSelecting()){ return false; }
-    if(!text.enable() || !text.anchorAt(tapX, tapY)){
-      if(text.disable){ text.disable(); }
-      if(cache.endSelecting){ cache.endSelecting(); }
-      return false;
-    }
-    selecting=true;
-    return true;
-  }
-  function endSelectingSoon(){
-    if(!selecting){ return false; }
-    selecting=false;
-    setTimeout(function(){
-      if(window.__kaviPdfCache && window.__kaviPdfCache.endSelecting){
-        window.__kaviPdfCache.endSelecting();
-      }
-      if(window.__kaviPdfText && window.__kaviPdfText.disable){
-        window.__kaviPdfText.disable();
-      }
-    }, 0);
-    return true;
-  }
-  function startSelectTimer(){
-    clearSelectTimer();
-    if(!fixedMode()){ return; }
-    selectTimer=setTimeout(function(){
-      selectTimer=null;
-      if(tapOn && !captured && fixedMode()){ beginSelecting(); }
-    }, selectDelay);
-  }
+",
+    include_str!("gesture/fixed.js"),
+    r"
 
   document.addEventListener('pointerdown', function(e){
     var preview=window.__kaviImagePreview;
-    if(e.defaultPrevented || (preview && preview.isOpen())) return;
+    if(modalBlocked() || e.defaultPrevented || (preview && preview.isOpen())) return;
     if(e.pointerType === 'mouse' && e.button !== 0) return;
     if(!inPages(e)) return;
     if(!fixedMode() && e.target.closest('a,button,input,select,textarea,[role=button]')){
@@ -316,7 +232,7 @@ pub const GESTURE_JS: &str = concat!(
   }, true);
 
   document.addEventListener('pointermove', function(e){
-    if(window.__kaviImagePreview && window.__kaviImagePreview.isOpen()) return;
+    if(modalBlocked() || (window.__kaviImagePreview && window.__kaviImagePreview.isOpen())) return;
     if(owner && !gripCurrent()){cancelReaderGesture();return;}
     if(fixedMode() && fixedPointers.has(e.pointerId)){
       fixedPointers.set(e.pointerId, {x:e.clientX, y:e.clientY, t:e.timeStamp});
@@ -380,7 +296,7 @@ pub const GESTURE_JS: &str = concat!(
   }, true);
 
   document.addEventListener('pointerup', function(e){
-    if(e.defaultPrevented || (window.__kaviImagePreview && window.__kaviImagePreview.isOpen())) return;
+    if(modalBlocked() || e.defaultPrevented || (window.__kaviImagePreview && window.__kaviImagePreview.isOpen())) return;
     if(owner && !gripCurrent()){cancelReaderGesture();return;}
     if(fixedMode() && fixedPointers.has(e.pointerId)){
       fixedPointers.delete(e.pointerId);
@@ -504,6 +420,7 @@ pub const GESTURE_JS: &str = concat!(
   document.addEventListener('pointerleave', fixedPointerGone, true);
 
   document.addEventListener('click', function(e){
+    if(modalBlocked())return;
     if(e.target && e.target.closest && e.target.closest('#kavi-pages a')){ e.preventDefault(); }
   }, true);
 })();
