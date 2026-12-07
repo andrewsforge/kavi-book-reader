@@ -60,6 +60,22 @@ pub enum Event {
         #[serde(flatten)]
         details: crate::app_update::observations::discovery::Discovery,
     },
+    /// Trusted completed-layout snapshot outcomes for the parallel cold-restore workflow.
+    LayoutSnapshot {
+        generation: u64,
+        outcome: &'static str,
+        pages: usize,
+    },
+    /// Residual capture/comparison, not a publication or readiness observation.
+    LayoutResidual {
+        generation: u64,
+        outcome: &'static str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        duration_us: Option<u128>,
+        units: usize,
+        struts: usize,
+        hosts: usize,
+    },
     CalibreSearch {
         phase: &'static str,
         operation: u64,

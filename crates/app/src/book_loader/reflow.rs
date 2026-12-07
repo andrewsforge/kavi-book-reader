@@ -12,6 +12,8 @@ static NEXT_SOURCE_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Shared reflow content. Cloning a loaded book clones its Arc, not these buffers.
 pub struct ReflowBook {
+    /// Exact input and prepared image/cover identity, independent of process-local URLs.
+    pub layout_digest: String,
     /// Format selected by the existing book opener, including archive contents.
     pub format: ebook_engine::book::Format,
     /// Process-local identity stamped in a non-rendered source comment.
@@ -116,12 +118,61 @@ impl ReflowBook {
     }
 }
 
+/// Bind normalized image roles as well as file bytes: ambiguous author metadata
+/// can select a different reading cover even when the acquired bytes are identical.
+fn layout_digest(
+    input: &str,
+    source: &html::IndexedHtml,
+    doc: &ebook_engine::dom::Document,
+) -> String {
+    use sha2::{Digest as _, Sha256};
+    let mut digest = Sha256::new();
+    digest.update(input.as_bytes());
+    let mut field = |value: &[u8]| {
+        digest.update(value.len().to_le_bytes());
+        digest.update(value);
+    };
+    field(
+        doc.meta
+            .cover_href
+            .as_deref()
+            .unwrap_or_default()
+            .as_bytes(),
+    );
+    for image in &source.index.images {
+        field(&image.block.to_le_bytes());
+        field(&image.element.to_le_bytes());
+        field(image.href.as_bytes());
+        field(
+            source
+                .index
+                .elements
+                .get(image.element)
+                .map_or(&[][..], |element| element.classes.as_bytes()),
+        );
+        if let Some(resource) = doc.image(&image.href) {
+            field(&[1]);
+            field(&resource.data.len().to_le_bytes());
+            field(resource.media_type.as_bytes());
+        } else {
+            field(&[0]);
+        }
+    }
+    format!("{:x}", digest.finalize())
+}
+
 /// Normalize the existing document and allocate its immutable publication payload.
 #[cfg_attr(
     all(debug_assertions, feature = "trace_logs"),
     tracing::instrument(skip_all)
 )]
-pub(super) fn prepare(mut book: Book, path: Option<String>, mtime: u64, size: u64) -> LoadedBook {
+pub(super) fn prepare(
+    mut book: Book,
+    path: Option<String>,
+    mtime: u64,
+    size: u64,
+    content_digest: &str,
+) -> LoadedBook {
     #[cfg(any(
         feature = "perf_metrics",
         all(debug_assertions, feature = "trace_logs")
@@ -170,6 +221,7 @@ pub(super) fn prepare(mut book: Book, path: Option<String>, mtime: u64, size: u6
     ));
     let source = html::index_only(&doc);
     let reflow = Arc::new(ReflowBook {
+        layout_digest: layout_digest(content_digest, &source, &doc),
         format: book.format,
         source_id,
         book_css,

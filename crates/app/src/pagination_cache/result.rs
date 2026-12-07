@@ -27,40 +27,94 @@ pub fn native_key(
     families: &[String; 4],
     settings: &Settings,
     geometry: [f32; 3],
+    environment: Option<&str>,
 ) -> String {
-    let families = serde_json::json!(families);
-    let mut outer = std::collections::hash_map::DefaultHasher::new();
-    (
+    use sha2::{Digest as _, Sha256};
+    let version = ebook_engine::linebreak::LAYOUT_VERSION;
+    // Length-delimited JSON fields avoid ambiguous concatenation; no source path is logged.
+    let identity = serde_json::json!([
+        version,
+        path,
+        mtime,
+        size,
+        families,
+        geometry.map(f32::to_bits),
+        crate::fonts::revision(),
+        crate::fonts::snapshot_inventory(),
+        environment,
         settings.paged,
-        settings.header_scale,
-        settings.margin_left,
-        settings.margin_right,
-        settings.margin_top,
-        settings.margin_bottom,
-        settings.gutter,
-    )
-        .hash(&mut outer);
-    format!(
-        "native|v{ver}|{path}|{mtime}|{size}|{families}|{}|{}|{}|{}-{}-{}|{}|{:x}|{:x}|{:x}|fonts:{}|outer:{:x}",
+        settings.two_col,
         settings.size_body,
         settings.line_height,
         settings.note_line_height,
         settings.scale_heading,
         settings.scale_note,
         settings.scale_verse,
-        settings.two_col,
-        geometry[0].to_bits(),
-        geometry[1].to_bits(),
-        geometry[2].to_bits(),
-        crate::fonts::revision(),
-        outer.finish(),
-        ver = ebook_engine::linebreak::LAYOUT_VERSION,
+        settings.header_scale,
+        settings.margin_left,
+        settings.margin_right,
+        settings.margin_top,
+        settings.margin_bottom,
+        settings.gutter
+    ]);
+    format!(
+        "native|v{version}|{:x}",
+        Sha256::digest(identity.to_string().as_bytes())
     )
 }
 
 /// Fitted geometry of one measured image occurrence: note, semantic element,
 /// advance and the extents above/below the baseline.
 type ImageRecord = (Option<u32>, usize, f32, f32, f32);
+
+/// Coordinates and numeric witness of one current-source table. No link or note text is retained.
+pub type TableRecord = (u32, u32, [u8; 32]);
+
+/// Bind all geometry and actual note destinations without serializing source-originated hrefs.
+#[cfg_attr(
+    all(debug_assertions, feature = "trace_logs"),
+    tracing::instrument(skip_all)
+)]
+#[must_use]
+pub fn table_record(
+    table: &TableGeometry,
+    notes: &std::collections::HashMap<&str, u32>,
+) -> TableRecord {
+    use sha2::{Digest as _, Sha256};
+    let mut digest = Sha256::new();
+    digest.update(table.end.to_le_bytes());
+    for value in [
+        table.width,
+        table.height,
+        table.margin_top,
+        table.margin_bottom,
+        table.frame,
+    ] {
+        digest.update(value.to_bits().to_le_bytes());
+    }
+    digest.update(table.rows.len().to_le_bytes());
+    for (top, height) in &table.rows {
+        digest.update(top.to_bits().to_le_bytes());
+        digest.update(height.to_bits().to_le_bytes());
+    }
+    digest.update(table.columns.len().to_le_bytes());
+    for width in &table.columns {
+        digest.update(width.to_bits().to_le_bytes());
+    }
+    digest.update(table.parts.len().to_le_bytes());
+    for part in &table.parts {
+        digest.update(part.start.to_le_bytes());
+        digest.update(part.end.to_le_bytes());
+        digest.update(part.height.to_bits().to_le_bytes());
+        digest.update(part.repeat.to_bits().to_le_bytes());
+        digest.update(part.notes.len().to_le_bytes());
+        for note in &part.notes {
+            let ordinal = notes.get(note.as_str()).map_or(0, |id| u64::from(*id) + 1);
+            digest.update(ordinal.to_le_bytes());
+        }
+    }
+    (table.block, table.atom, digest.finalize().into())
+}
 
 /// Every measured input of one completed result: the document root size, the
 /// order-independent digests of all complete-unit extents and paragraph struts,
@@ -78,7 +132,7 @@ pub struct Measured {
     /// Measured image occurrences in (note, element) order.
     pub images: Vec<ImageRecord>,
     /// Measured tables in element order.
-    pub tables: Vec<TableGeometry>,
+    pub tables: Vec<TableRecord>,
 }
 
 impl Measured {
@@ -109,6 +163,11 @@ pub struct Completed {
     pub pages: Vec<Page>,
     /// Measured inputs every page was calculated from.
     pub measured: Measured,
+    /// Numeric reconstruction facts, only when the owner could capture a complete snapshot.
+    pub(crate) recipe: Option<super::snapshot::Recipe>,
+    /// A separate admission mode requiring live proof before using the recipe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) residual: Option<super::snapshot::residual::Witness>,
 }
 
 impl Completed {
@@ -136,5 +195,13 @@ impl Completed {
                 .windows(2)
                 .all(|pair| pair[0].source.start <= pair[1].source.start)
             && self.measured.is_valid()
+            && self
+                .recipe
+                .as_ref()
+                .is_none_or(|recipe| recipe.valid(&self.pages))
+            && self
+                .residual
+                .as_ref()
+                .is_none_or(|witness| self.recipe.is_some() && witness.valid(&self.measured))
     }
 }

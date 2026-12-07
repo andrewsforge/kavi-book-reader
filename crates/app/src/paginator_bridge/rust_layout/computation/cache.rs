@@ -1,6 +1,7 @@
 //! Validation of a completed-result candidate by the running calculation.
 //!
-//! The same cursor recomputes every page from the document beginning and
+//! This is the ordinary comparison path, not direct trusted snapshot restoration.
+//! The progressive cursor recomputes every page from the document beginning and
 //! measures each encountered input. Finalized pages must equal the candidate's
 //! first records; any difference discards the candidate. Complete units are
 //! verified only by their current measurement, so the candidate is confirmed
@@ -108,5 +109,41 @@ impl Candidate {
             pages: record.pages.len(),
         });
         same
+    }
+}
+
+impl super::Layout<'_> {
+    /// Every measured input of the completed calculation.
+    pub(super) fn measured(&self) -> Measured {
+        use std::hash::{Hash, Hasher};
+        let mut struts: Vec<_> = self.struts.iter().collect();
+        struts.sort_by(|left, right| left.0.ancestors.cmp(&right.0.ancestors));
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        for (context, strut) in struts {
+            context.hash(&mut hasher);
+            strut.ascent.to_bits().hash(&mut hasher);
+            strut.descent.to_bits().hash(&mut hasher);
+        }
+        self.footer.map(f32::to_bits).hash(&mut hasher);
+        let mut images: Vec<_> = self
+            .images
+            .iter()
+            .map(|row| (row.note, row.element, row.width, row.above, row.below))
+            .collect();
+        images.sort_by_key(|row| (row.0, row.1));
+        let mut tables: Vec<_> = self
+            .tables
+            .iter()
+            .map(|table| crate::pagination_cache::table_record(&table.geometry, &self.note_ids))
+            .collect();
+        tables.sort_by_key(|table| (table.0, table.1));
+        Measured {
+            root_size: self.frame.root_size,
+            units: self.metrics.len(),
+            unit_digest: self.metrics.digest(),
+            strut_digest: hasher.finish(),
+            images,
+            tables,
+        }
     }
 }

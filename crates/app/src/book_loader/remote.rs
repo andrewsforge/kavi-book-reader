@@ -32,7 +32,13 @@ fn prepare(
     cancelled: CancelCheck,
 ) -> PreparedBook {
     let bytes: Arc<[u8]> = Arc::from(bytes);
-    let book = loaded_from_shared(Arc::clone(&bytes), Some(path.to_owned()), mtime, cancelled);
+    let book = loaded_from_shared(
+        Arc::clone(&bytes),
+        Some(path.to_owned()),
+        mtime,
+        cancelled,
+        None,
+    );
     let cover = book.reflow_doc().and_then(|doc| {
         ebook_engine::cover::cover_image(&doc).and_then(crate::library::thumb_data_url)
     });

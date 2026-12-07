@@ -3,37 +3,27 @@
 //! struts and missing complete units are measured, their lines are generated
 //! and appended to the flow, and the single page cursor advances.
 
-use super::{scope_code, Event, Hosted, Layout, Origin, Primitives};
+pub(super) mod primitives;
+
+use super::{scope_code, Event, Layout, Origin};
 use crate::reflow_resources::tables::Resolved;
 use ebook_engine::dom::LinkKind;
-use ebook_engine::html::measurement;
-use ebook_engine::html::subtree::Resources;
 use ebook_engine::linebreak::blocks::{self, Item, Para, Prepared};
 use ebook_engine::linebreak::cursor::text::{Entry, Paragraph, Step};
 use ebook_engine::linebreak::line::Line;
 use ebook_engine::linebreak::notes::NoteLayout;
 use ebook_engine::linebreak::{AVOID_INSIDE, BREAK_AFTER, BREAK_BEFORE};
-use ebook_engine::metrics::units::{UnitContext, UnitExtent};
+use ebook_engine::metrics::units::UnitExtent;
 use ebook_engine::paginate::PageState;
 use ebook_engine::source::text::units::UnitKind;
 use ebook_engine::source::{AtomKind, Scope};
 use std::collections::HashMap;
-use std::sync::Arc;
-use tokio::sync::{mpsc, oneshot};
-
-/// Encoded-byte budget of one complete-unit request.
-const UNIT_BYTES: usize = 65_536;
+use tokio::sync::mpsc;
 
 /// One encountered body block and the notes it references first.
 pub(super) struct Block {
-    prepared: Prepared,
-    notes: Vec<(u32, Prepared)>,
-}
-
-fn valid(extent: UnitExtent) -> bool {
-    [extent.advance, extent.ascent, extent.descent]
-        .iter()
-        .all(|value| value.is_finite() && *value >= 0.0)
+    pub(super) prepared: Prepared,
+    pub(super) notes: Vec<(u32, Prepared)>,
 }
 
 const ZERO: UnitExtent = UnitExtent {
@@ -140,153 +130,6 @@ impl Layout<'_> {
             self.next += 1;
         }
         Ok(batch)
-    }
-
-    async fn measure(
-        &mut self,
-        batch: &mut [Block],
-        events: &mpsc::Sender<Event>,
-    ) -> Result<(), String> {
-        let hosts = self.hosts(batch)?;
-        if !hosts.is_empty() {
-            let (reply, receiver) = oneshot::channel();
-            events
-                .send(Event::Hosts { hosts, reply })
-                .await
-                .map_err(|_| "Layout owner closed")?;
-            let hosted = receiver.await.map_err(|_| "Host measurement cancelled")??;
-            self.accept_hosts(hosted)?;
-        }
-        for block in batch.iter_mut() {
-            let markers = self.markers(block.prepared.ordinal)?;
-            self.bind(&mut block.prepared, &markers)?;
-            for (_, prepared) in &mut block.notes {
-                self.bind(prepared, &HashMap::new())?;
-            }
-        }
-        let mut contexts: Vec<Arc<UnitContext>> = Vec::new();
-        for para in batch.iter().flat_map(paragraphs) {
-            if !self.struts.contains_key(&para.context) && !contexts.contains(&para.context) {
-                contexts.push(Arc::clone(&para.context));
-            }
-        }
-        loop {
-            let request = self
-                .metrics
-                .request(
-                    batch
-                        .iter()
-                        .flat_map(paragraphs)
-                        .flat_map(|para| &para.entries)
-                        .filter_map(|entry| entry.input.as_ref()),
-                    usize::MAX,
-                    UNIT_BYTES,
-                )?
-                .map(serde_json::to_value)
-                .transpose()
-                .map_err(|e| e.to_string())?;
-            if request.is_none() && contexts.is_empty() && self.footer.is_some() {
-                return Ok(());
-            }
-            let asked = request.is_some();
-            let struts = std::mem::take(&mut contexts);
-            self.requests += 1;
-            self.bytes += request.as_ref().map_or(0, |value| value.to_string().len());
-            let (reply, receiver) = oneshot::channel();
-            events
-                .send(Event::Measure {
-                    struts: struts.clone(),
-                    batch: request,
-                    reply,
-                })
-                .await
-                .map_err(|_| "Layout owner closed")?;
-            let primitives: Primitives = receiver.await.map_err(|_| "Measurement cancelled")??;
-            if primitives.struts.len() != struts.len()
-                || primitives
-                    .struts
-                    .iter()
-                    .any(|strut| !valid(*strut) || strut.ascent + strut.descent <= 0.0)
-                || !primitives.footer.is_finite()
-                || primitives.footer < 0.0
-            {
-                return Err("Invalid paragraph strut reply".into());
-            }
-            self.struts
-                .extend(struts.into_iter().zip(primitives.struts));
-            self.footer = Some(primitives.footer);
-            self.flow.footer_overhead = primitives.footer;
-            match (asked, primitives.units) {
-                (true, Some(units)) => self.metrics.accept(units)?,
-                (false, None) => return Ok(()),
-                _ => return Err("Mismatched complete-unit reply".into()),
-            }
-        }
-    }
-
-    /// Supplied hosts of the batch's image- or table-bearing blocks and notes.
-    fn hosts(&self, batch: &[Block]) -> Result<Vec<ebook_engine::html::measurement::Host>, String> {
-        let resources = Resources {
-            url: &|href| self.request.reflow.resources.url(href),
-            fit: &|_| None,
-        };
-        let mut hosts = Vec::new();
-        for block in batch {
-            if block.prepared.hosted {
-                hosts.extend(measurement::host(
-                    &self.request.reflow.source,
-                    Scope::Body,
-                    block.prepared.ordinal,
-                    &resources,
-                )?);
-            }
-            for (note, prepared) in &block.notes {
-                if prepared.hosted {
-                    hosts.extend(measurement::host(
-                        &self.request.reflow.source,
-                        Scope::Note(*note),
-                        0,
-                        &resources,
-                    )?);
-                }
-            }
-        }
-        Ok(hosts)
-    }
-
-    fn accept_hosts(&mut self, hosted: Hosted) -> Result<(), String> {
-        for row in &hosted.images {
-            let extent = UnitExtent {
-                advance: row.width,
-                ascent: row.above,
-                descent: row.below,
-            };
-            if !valid(extent) {
-                return Err("Invalid image measurement".into());
-            }
-            let range = self
-                .index
-                .element_range(row.element)
-                .ok_or("Unknown measured image")?;
-            let scope = row.note.map_or(Scope::Body, Scope::Note);
-            if range.start.scope != scope {
-                return Err("Image measurement outside its scope".into());
-            }
-            self.objects.insert(
-                (scope_code(scope), range.start.block, range.start.atom),
-                extent,
-            );
-        }
-        self.images.extend(hosted.images);
-        self.fits.extend(hosted.fits);
-        for table in hosted.tables {
-            if !table.geometry.is_valid() {
-                return Err("Invalid table measurement".into());
-            }
-            self.table_of.insert(table.grid.element, self.tables.len());
-            self.tables.push(table);
-        }
-        Ok(())
     }
 
     /// Bind object extents and body note references to the prepared units.
@@ -412,12 +255,22 @@ impl Layout<'_> {
             .atom)
     }
 
-    fn append(&mut self, batch: Vec<Block>) -> Result<(), String> {
-        for block in batch {
-            for (note, prepared) in block.notes {
-                let layout = self.note_layout(note, prepared)?;
-                self.flow.retain_note(layout);
+    fn append_notes(&mut self, notes: Vec<(u32, Prepared)>) -> Result<(), String> {
+        for (note, prepared) in notes {
+            let layout = self.note_layout(note, prepared)?;
+            if let Some(capture) = self.capture.as_mut() {
+                capture.notes[note as usize] = Some(
+                    crate::pagination_cache::snapshot::note_witness(layout.lines()),
+                );
             }
+            self.flow.retain_note(layout);
+        }
+        Ok(())
+    }
+
+    pub(super) fn append(&mut self, batch: Vec<Block>) -> Result<(), String> {
+        for block in batch {
+            self.append_notes(block.notes)?;
             let Prepared {
                 ordinal,
                 items,
@@ -425,6 +278,8 @@ impl Layout<'_> {
                 breaks,
                 ..
             } = block.prepared;
+            let first_line = self.flow.lines.len();
+            let first_reference = self.flow.notes_at.len();
             let mut paragraphs: Vec<Option<Para>> = paragraphs.into_iter().map(Some).collect();
             let mut ranges = Vec::with_capacity(items.len());
             for item in items {
@@ -501,12 +356,23 @@ impl Layout<'_> {
                 }
             }
             self.flow.blocks = self.flow.blocks.max(ordinal + 1);
+            if let Some(capture) = self.capture.as_mut() {
+                capture.footer = self.flow.footer_overhead.to_bits();
+                capture.blocks.push((
+                    self.flow.lines.len(),
+                    crate::pagination_cache::snapshot::block_witness(
+                        &self.flow,
+                        first_line,
+                        first_reference,
+                    ),
+                ));
+            }
         }
         Ok(())
     }
 }
 
-fn paragraphs(block: &Block) -> impl Iterator<Item = &Para> {
+pub(super) fn paragraphs(block: &Block) -> impl Iterator<Item = &Para> {
     block
         .prepared
         .paragraphs

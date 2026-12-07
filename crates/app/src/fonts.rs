@@ -4,6 +4,7 @@ mod assets;
 mod catalog;
 mod css;
 mod metadata;
+pub mod proof;
 mod runtime;
 mod sfnt;
 
@@ -122,6 +123,13 @@ pub fn revision() -> &'static str {
     CATALOG
         .get()
         .map_or("unavailable", |catalog| catalog.revision.as_str())
+}
+
+/// Complete native fallback inventory for snapshot admission, never directory-scan guesses.
+#[must_use]
+#[cfg_attr(all(debug_assertions, feature = "trace_logs"), tracing::instrument)]
+pub fn snapshot_inventory() -> Option<&'static str> {
+    CATALOG.get()?.native_inventory.as_deref()
 }
 
 /// Whether a persisted selection resolves in the current process.

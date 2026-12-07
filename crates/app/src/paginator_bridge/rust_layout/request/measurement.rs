@@ -8,7 +8,7 @@ use super::Request;
 macro_rules! operation_template {
     () => {
 r"window.__kaviMeasureChannel=dioxus;
-var channel=dioxus, id='{id}', stopped=false, units=null, owner=null;
+var channel=dioxus, id='{id}', stopped=false, units=null, owner=null, residualFaces=null;
 async function receive(){{
   var command=await channel.recv();
   if(command.op==='cancel')stopped=true;
@@ -25,7 +25,7 @@ var token=await new Promise(function(resolve){{
   function check(){{
     if(done)return;
     if(window.__kaviMeasureChannel!==channel || window.__kaviRustRequest!==id){{stop();resolve(null);return;}}
-    var value=window.kaviBeginRustLayout && window.kaviBeginRustLayout(id,{px},{two},'{source_id}');
+    var value=window.kaviBeginRustLayout && window.kaviBeginRustLayout(id,{px},{two},'{source_id}',{restart});
     if(value){{stop();resolve(value);}}
   }}
   observer=new MutationObserver(check);observer.observe(document.documentElement,{{childList:true,subtree:true}});
@@ -90,8 +90,22 @@ P.nativeWant=function(want){{if(!current())return false;channel.send({{want:want
 var wanted=P.nativeWant;
 try{{
   if(!await available()){{channel.send({{stale:true}});return;}}
-  channel.send({{geometry:{{token:token,col_w:token.width,col_h:token.height,
-    root_size:parseFloat(getComputedStyle(document.documentElement).fontSize),opening:token.opening||null,target:token.target||null}}}});
+  function identity(provider){{
+    var ratio=window.devicePixelRatio;
+    return typeof provider==='string' && provider.length===44 && Number.isFinite(ratio) && ratio>0
+      ? JSON.stringify([provider,ratio,navigator.userAgent,navigator.languages,document.documentElement.lang,P.rustTicket.shape])
+      : null;
+  }}
+  var environment=null,residualEnvironment=null;
+  try{{environment=identity(window.KaviFonts?.layoutEnvironment?.());}}catch(_){{}}
+  try{{residualEnvironment=identity(window.KaviFonts?.residualEnvironment?.());}}catch(_){{}}
+  function residualCurrent(){{
+    try{{return !!residualEnvironment && residualEnvironment===identity(window.KaviFonts?.residualEnvironment?.());}}
+    catch(_){{return false;}}
+  }}
+  channel.send({{geometry:{{token:token,col_w:token.width,col_h:token.height,environment:environment,
+    residual_environment:residualEnvironment,root_size:parseFloat(getComputedStyle(document.documentElement).fontSize),
+    opening:token.opening||null,target:token.target||null}}}});
   while(true){{
     var command=await receive();
     if(command.op==='cancel')return;
@@ -113,17 +127,26 @@ try{{
       channel.send(tableReply);
       {measurement_tables}
       if(tableReply.error||tableReply.stale)return;
+    }}else if(command.op==='residual_faces'){{
+      if(command.faces){{
+        try{{residualFaces=await ({residual_faces})(command.faces);}}catch(_){{residualFaces=null;}}
+      }}
+      if(!await available()){{channel.send({{stale:true}});return;}}
+      channel.send({{bound:!!residualFaces && residualFaces.bound() && residualCurrent()}});
     }}else if(command.op==='measure'){{
       {measurement_begin}
       if(!units)units={unit_factory}(current,token.width);
-      var reply=await units.measure(command.batch,command.struts);
+      var captureFaces=command.capture && residualCurrent() ? residualFaces : null;
+      var reply=await units.measure(command.batch,command.struts,captureFaces);
+      if(reply.faces && !residualCurrent())reply.faces=null;
       if((reply.stale||reply.error) && owned() && (!current() || suspension!==(P.suspendRevision||0))){{units.close();units=null;retry=true;continue;}}
       channel.send(reply);
       {measurement_text}
       if(reply.error || reply.stale)return;
     }}else if(command.op==='pages'){{
       var accepted=!!(window.kaviApplyNative && window.kaviApplyNative(command,token)),ready=false;
-      // Verified EOF completes measurement: the session only presents from here on.
+      // A settled publication has no live measurement demand. Lazy snapshot
+      // navigation recreates the bounded measurer on its next actual request.
       if(accepted && command.catalogue && command.catalogue.done){{if(units){{units.close();units=null;}}if(owner.closeTables)owner.closeTables();}}
       if(accepted && command.present!=null){{
         {paint}
@@ -160,10 +183,14 @@ impl Request {
         all(debug_assertions, feature = "trace_logs"),
         tracing::instrument(skip_all)
     )]
-    pub(in crate::paginator_bridge::rust_layout) fn operation_script(&self) -> String {
+    pub(in crate::paginator_bridge::rust_layout) fn operation_script(
+        &self,
+        restart: bool,
+    ) -> String {
         format!(
             operation_template!(),
             unit_factory = crate::font_metrics::units::FACTORY,
+            residual_faces = crate::font_metrics::units::RESIDUAL_FACES,
             measurement_begin = crate::paginator::measurement_perf!(begin),
             measurement_hosts = crate::paginator::measurement_perf!("hosts", "!!hosted"),
             measurement_tables = crate::paginator::measurement_perf!(
@@ -173,6 +200,7 @@ impl Request {
             measurement_text =
                 crate::paginator::measurement_perf!("text", "!reply.error&&!reply.stale"),
             paint = "await new Promise(function(resolve){requestAnimationFrame(function(){requestAnimationFrame(resolve);});});",
+            restart = restart,
             id = self.generation,
             source_id = self.source_id,
             px = self.settings.size_body,

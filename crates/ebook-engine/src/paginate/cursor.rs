@@ -60,6 +60,21 @@ impl Cursor {
     }
     }
 
+    /// Adopt an already authenticated, structurally checked EOF allocation. This cursor
+    /// can answer presentation queries, but can never append or reallocate these pages.
+    #[cfg_attr(
+        all(debug_assertions, feature = "trace_logs"),
+        tracing::instrument(skip_all)
+    )]
+    #[must_use]
+    pub fn from_completed(height: f32, pages: Vec<Page>) -> Self {
+        Self {
+            pages,
+            finished: true,
+            ..Self::new(height)
+        }
+    }
+
     /// Pages whose body boundary and footer allocation are final.
     #[cfg_attr(
         all(debug_assertions, feature = "trace_logs"),

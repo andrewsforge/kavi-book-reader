@@ -121,8 +121,17 @@ impl Layout<'_> {
         seq: u64,
         events: &mpsc::Sender<Event>,
     ) -> Result<(), String> {
-        let packet =
-            json!({"catalogue":self.catalogue(None),"window":[],"present":null,"rejected":seq});
+        // A pre-ready rejected link must not consume/publish a staged total or TOC.
+        let catalogue = if self
+            .restored
+            .as_ref()
+            .is_some_and(|record| record.staged.is_some())
+        {
+            Value::Null
+        } else {
+            self.catalogue(None)
+        };
+        let packet = json!({"catalogue":catalogue,"window":[],"present":null,"rejected":seq});
         let (reply, receiver) = oneshot::channel();
         events
             .send(Event::Pages {
@@ -158,15 +167,33 @@ impl Layout<'_> {
         let window: Vec<usize> = (from..to)
             .filter(|index| matches!(self.cursor.page(*index), PageState::Ready(_)))
             .collect();
+        if let Err(error) = self.reconstruct(&window, events).await {
+            events
+                .send(Event::RejectSnapshot)
+                .await
+                .map_err(|_| "Layout owner closed")?;
+            return Err(error);
+        }
         self.sent.retain(|index| (first..last).contains(index));
         let mut pages = Vec::new();
         for index in &window {
             if self.sent.insert(*index) {
-                pages.push(self.compose(*index)?);
+                match self.compose(*index) {
+                    Ok(page) => pages.push(page),
+                    Err(error) => {
+                        if self.restored.is_some() {
+                            events
+                                .send(Event::RejectSnapshot)
+                                .await
+                                .map_err(|_| "Layout owner closed")?;
+                        }
+                        return Err(error);
+                    }
+                }
             }
         }
         let packet = json!({"catalogue": self.catalogue(signature), "window": pages,
-            "present": (!applied).then_some(spread), "seq": seq, "keep": [first, last]});
+            "present": (!applied).then_some(spread), "seq": seq, "keep": [first, last], "snapshot": self.restored.is_some()});
         let (reply, receiver) = oneshot::channel();
         events
             .send(Event::Pages {
@@ -179,7 +206,12 @@ impl Layout<'_> {
         if !receiver.await.map_err(|_| "Publication cancelled")?? {
             return Err("Page owner rejected the prepared spread".into());
         }
+        self.publish_snapshot_ranges().await;
         self.presented = Some(spread);
+        #[cfg(feature = "perf_metrics")]
+        if !applied {
+            self.observe_snapshot();
+        }
         #[cfg(all(debug_assertions, feature = "trace_logs"))]
         tracing::trace!(generation = self.request.generation, spread, applied, window = ?window,
             finalized = self.cursor.pages().len(), eof = self.eof, "Spread presented");
@@ -209,7 +241,7 @@ impl Layout<'_> {
         signature: Option<&str>,
         events: &mpsc::Sender<Event>,
     ) -> Result<(), String> {
-        let packet = json!({"catalogue": self.catalogue(signature), "window": [], "present": null});
+        let packet = json!({"catalogue": self.catalogue(signature), "window": [], "present": null, "snapshot": self.restored.is_some()});
         let (reply, receiver) = oneshot::channel();
         events
             .send(Event::Pages {
@@ -256,9 +288,20 @@ impl Layout<'_> {
                 .map(|note| note.id.as_str())
                 .collect()
         });
+        // The first page packet supplies its header total, but TOC consumers
+        // only receive their entries after the matching spread was acknowledged.
+        let toc = if self
+            .restored
+            .as_ref()
+            .is_some_and(|record| record.staged.is_some())
+        {
+            std::collections::BTreeMap::new()
+        } else {
+            std::mem::take(&mut self.toc_updates)
+        };
         json!({"offset": offset, "pages": entries, "done": self.eof,
             "total": self.eof.then_some(pages.len()), "sig": signature, "ids": ids,
-            "toc": std::mem::take(&mut self.toc_updates), "toc_reset":offset==0})
+            "toc": toc, "toc_reset":offset==0})
     }
 
     fn regenerate(&mut self, ordinal: u32) -> Result<Regenerated, String> {
@@ -287,9 +330,8 @@ impl Layout<'_> {
         let mut texts = Texts::new();
         for fragment in &page.body {
             for line in fragment.first_line..fragment.last_line {
-                let block = match self.origins.get(line) {
-                    Some(Origin::Line { block, .. }) => *block,
-                    _ => continue,
+                let Some(Origin::Line { block, .. }) = self.origin(line) else {
+                    continue;
                 };
                 if let std::collections::hash_map::Entry::Vacant(slot) = texts.entry(block) {
                     slot.insert(self.regenerate(block)?);
@@ -326,7 +368,7 @@ impl Layout<'_> {
         };
         let page: Page = page.clone();
         let (texts, notes) = self.page_inputs(&page)?;
-        let body = body_parts(&page, &self.origins, &self.tables, &texts)?;
+        let body = body_parts(&page, |line| self.origin(line), &self.tables, &texts)?;
         let mut footer = Vec::with_capacity(page.notes.len());
         for fragment in &page.notes {
             let layout = self
@@ -335,6 +377,14 @@ impl Layout<'_> {
                 .get(fragment.note as usize)
                 .and_then(Option::as_ref)
                 .ok_or("Missing retained note layout")?;
+            if self.restored.is_some()
+                && layout
+                    .fragment(fragment.line_from, fragment.line_to)
+                    .map(|part| part.source)
+                    != fragment.source
+            {
+                return Err("Changed snapshot note fragment coverage".into());
+            }
             let (element, entries) = notes.get(&fragment.note).ok_or("Missing note entries")?;
             footer.push(Footer {
                 note: fragment.note,
@@ -367,7 +417,7 @@ impl Layout<'_> {
 /// leaves and table parts.
 fn body_parts<'a>(
     page: &Page,
-    origins: &[Origin],
+    origin: impl Fn(usize) -> Option<Origin>,
     tables: &'a [Resolved],
     texts: &'a Texts,
 ) -> Result<Vec<Body<'a>>, String> {
@@ -378,38 +428,45 @@ fn body_parts<'a>(
                 Some(Origin::Table { model, part: first }),
                 Some(Origin::Table { part: last, .. }),
             ) = (
-                origins.get(fragment.first_line),
-                fragment
-                    .last_line
-                    .checked_sub(1)
-                    .and_then(|line| origins.get(line)),
+                origin(fragment.first_line),
+                fragment.last_line.checked_sub(1).and_then(&origin),
             )
             else {
                 return Err("Table fragment without table lines".into());
             };
-            let resolved = &tables[*model as usize];
+            let resolved = tables
+                .get(model as usize)
+                .ok_or("Missing selected table model")?;
             let geometry = &resolved.geometry;
             body.push(Body::Table(TablePart {
                 grid: &resolved.grid,
                 geometry,
-                start: geometry.parts[*first as usize].start,
-                end: geometry.parts[*last as usize].end,
+                start: geometry
+                    .parts
+                    .get(first as usize)
+                    .ok_or("Missing first table cut")?
+                    .start,
+                end: geometry
+                    .parts
+                    .get(last as usize)
+                    .ok_or("Missing last table cut")?
+                    .end,
                 repeat,
             }));
             continue;
         }
         for line in fragment.first_line..fragment.last_line {
-            match origins.get(line).ok_or("Unknown flow line")? {
+            match origin(line).ok_or("Unknown flow line")? {
                 Origin::Line {
                     block,
                     paragraph,
                     line,
                 } => {
                     let (element, lines, entries) = texts
-                        .get(block)
-                        .and_then(|block| block.get(*paragraph as usize))
+                        .get(&block)
+                        .and_then(|block| block.get(paragraph as usize))
                         .ok_or("Missing regenerated paragraph")?;
-                    let index = *line as usize;
+                    let index = line as usize;
                     if index >= lines.len() {
                         return Err("Regenerated paragraph lost a line".into());
                     }
@@ -426,8 +483,8 @@ fn body_parts<'a>(
                         })),
                     }
                 }
-                Origin::Object(element) => body.push(Body::Object(*element)),
-                Origin::Leaf(element) => body.push(Body::Leaf(*element)),
+                Origin::Object(element) => body.push(Body::Object(element)),
+                Origin::Leaf(element) => body.push(Body::Leaf(element)),
                 Origin::Table { .. } => return Err("Table line outside a table fragment".into()),
             }
         }

@@ -70,7 +70,7 @@ class MainActivity : WryActivity() {
         modalBack.isEnabled = false
         modalWebView = webView
         webView.addJavascriptInterface(ModalBackBridge(webView), "KaviModalBack")
-        webView.addJavascriptInterface(app.kavi.reader.FontCatalog(), "KaviFonts")
+        webView.addJavascriptInterface(app.kavi.reader.FontCatalog(webView.resources, webView.settings.textZoom), "KaviFonts")
     }
 
     /** Wry installs this WebView after onWebViewCreate; wrap it exactly once. */

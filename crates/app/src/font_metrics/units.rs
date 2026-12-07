@@ -13,6 +13,9 @@ macro_rules! extent_script {
 }
 pub(crate) use extent_script;
 
+/// Check the actual CSS face objects in the same document as the measurer.
+pub const RESIDUAL_FACES: &str = include_str!("residual.js");
+
 /// Factory `(current, width) -> { measure, close }` for an existing Eval owner.
 /// Rows use the same native unit HTML as output; only the containing row is isolated.
 /// A batch carries unit content without the shared ordinary-span wrapper
@@ -77,7 +80,7 @@ pub const FACTORY: &str = concat!(
   }
   // Complete units in isolated rows; with `struts`, also one primitive strut
   // per paragraph context and the footer overhead, in the same font-loaded host.
-  async function measure(batch,struts){
+  async function measure(batch,struts,residual){
     await new Promise(function(resolve){setTimeout(resolve,0);});
     if(!active())return {stale:true};
     var rows=[],wraps=[],strutRows=[],foot=null;
@@ -126,9 +129,10 @@ pub const FACTORY: &str = concat!(
       demands.forEach(function(chars,font){var known=loaded.get(font)||new Set();chars.forEach(function(ch){known.add(ch);});loaded.set(font,known);});
       var extents=rows.map(function(r){return extent(r.unit,r.baseline);});
       if(struts===undefined)return {sequence:batch.sequence,extents:extents};
-      var style=foot?getComputedStyle(foot):null;
+      var style=foot?getComputedStyle(foot):null,faces=null;
+      if(residual && batch){try{faces=residual.classify(rows);}catch(_){}}
       return {struts:strutRows.map(strutExtent),footer:style?(parseFloat(style.paddingTop)||0)+(parseFloat(style.borderTopWidth)||0):0,
-        units:batch?{sequence:batch.sequence,extents:extents}:null};
+        units:batch?{sequence:batch.sequence,extents:extents}:null,faces:faces};
     }catch(error){return {error:String(error)};}
     finally{wraps.forEach(function(wrap){wrap.remove();});strutRows.forEach(function(r){r.wrap.remove();});if(foot)foot.remove();if(!active())close();}
   }

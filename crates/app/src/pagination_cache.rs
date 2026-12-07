@@ -9,9 +9,10 @@
 //! executor performs no database I/O.
 
 mod result;
+pub mod snapshot;
 mod worker;
 
-pub use result::{native_key, Completed, Measured};
+pub use result::{native_key, table_record, Completed, Measured};
 pub use worker::{finish, load, open, store, Write};
 
 use redb::{Database, TableDefinition};
@@ -60,18 +61,28 @@ impl<T> Lookup<T> {
     }
 }
 
-/// Blocking read of one raw value; `Err` means unavailable storage.
-fn read(key: &str) -> Result<Option<String>, ()> {
-    let db = db().ok_or(())?;
-    let read = db.begin_read().map_err(drop)?;
+/// Bound the raw value before allocating or decoding on the blocking worker.
+fn read(key: &str) -> Lookup<String> {
+    let Some(db) = db() else {
+        return Lookup::Unavailable;
+    };
+    let Ok(read) = db.begin_read() else {
+        return Lookup::Unavailable;
+    };
     let table = match read.open_table(TABLE) {
         Ok(table) => table,
-        // The table does not exist until the first successful write.
-        Err(redb::TableError::TableDoesNotExist(_)) => return Ok(None),
-        Err(_) => return Err(()),
+        Err(redb::TableError::TableDoesNotExist(_)) => return Lookup::Missing,
+        Err(_) => return Lookup::Unavailable,
     };
-    let entry = table.get(key).map_err(drop)?;
-    Ok(entry.map(|value| value.value().to_owned()))
+    let entry = table.get(key);
+    match entry {
+        Ok(Some(value)) if value.value().len() <= worker::MAX_RECORD => {
+            Lookup::Hit(value.value().to_owned())
+        }
+        Ok(Some(_)) => Lookup::Corrupt,
+        Ok(None) => Lookup::Missing,
+        Err(_) => Lookup::Unavailable,
+    }
 }
 
 /// Blocking write of one raw value in its own transaction.

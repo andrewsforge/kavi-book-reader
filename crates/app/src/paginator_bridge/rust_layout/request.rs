@@ -119,6 +119,10 @@ pub(super) struct Geometry {
     pub col_w: f32,
     pub col_h: f32,
     pub root_size: f32,
+    /// Native provider/configuration and mounted renderer inputs, absent if unidentifiable.
+    pub environment: Option<String>,
+    /// Renderer/configuration identity without the immutable native font requirement.
+    pub residual_environment: Option<String>,
     /// Opening intent of a source that has not been revealed yet.
     #[serde(default)]
     pub opening: Option<Saved>,

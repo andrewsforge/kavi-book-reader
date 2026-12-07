@@ -95,7 +95,7 @@ pub async fn prepare(
         .unwrap_or(0);
     // Session keys exist for live routing/UI only; all persistence adapters reject them.
     let document = format!("{}/format/{format}", key.logical);
-    let mut book = parse(bytes, &format, document, mtime, cancelled);
+    let mut book = parse(bytes, &format, document, mtime, cancelled, &digest);
     book.size = size;
     book.title.clone_from(&record.card.title);
     book.author.clone_from(&record.card.authors);
@@ -122,6 +122,7 @@ fn parse(
     path: String,
     mtime: u64,
     cancelled: CancelCheck,
+    digest: &str,
 ) -> LoadedBook {
     if format == "pdf" {
         return if super::has_pdf_signature(&bytes) {
@@ -141,12 +142,14 @@ fn parse(
         };
         let size = bytes.len() as u64;
         return match Book::open(&bytes, kind) {
-            Ok(book) if !cancelled() => super::reflow::prepare(book, Some(path), mtime, size),
+            Ok(book) if !cancelled() => {
+                super::reflow::prepare(book, Some(path), mtime, size, digest)
+            }
             _ => super::error_book(Error::Compatibility.message()),
         };
     }
     // Container detection and parsing share the existing one indexed ZIP reader.
-    let mut book = super::loaded_from_shared(bytes, Some(path), mtime, cancelled);
+    let mut book = super::loaded_from_shared(bytes, Some(path), mtime, cancelled, Some(digest));
     if let Some(super::BookContent::Reflow(reflow)) = &book.content {
         let matches = match format {
             "epub" => reflow.format == Format::Epub,

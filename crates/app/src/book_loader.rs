@@ -90,10 +90,10 @@ impl LoadedBook {
         if !crate::library::backend::calibre::identity::durable(path) {
             return None;
         }
-        Some(self.calibre.as_ref().map_or_else(
-            || path.to_owned(),
-            |entry| format!("{path}/content/{}", entry.digest),
-        ))
+        match self.content.as_ref()? {
+            BookContent::Reflow(book) => Some(format!("{path}/content/{}", book.layout_digest)),
+            BookContent::Fixed(_) => None,
+        }
     }
     /// Returns `true` when the loaded content is reflowable.
     #[must_use]
@@ -264,7 +264,7 @@ fn loaded_from_bytes(
     mtime: u64,
     cancelled: CancelCheck,
 ) -> LoadedBook {
-    loaded_from_shared(Arc::from(bytes), path, mtime, cancelled)
+    loaded_from_shared(Arc::from(bytes), path, mtime, cancelled, None)
 }
 
 fn loaded_from_shared(
@@ -272,7 +272,9 @@ fn loaded_from_shared(
     path: Option<String>,
     mtime: u64,
     cancelled: CancelCheck,
+    digest: Option<&str>,
 ) -> LoadedBook {
+    use sha2::{Digest as _, Sha256};
     if has_pdf_signature(&bytes) {
         return loaded_from_pdf(bytes, path, mtime);
     }
@@ -280,6 +282,13 @@ fn loaded_from_shared(
         return error_book(tr("error.open_failed"));
     }
     let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    let computed;
+    let content_digest = if let Some(digest) = digest {
+        digest
+    } else {
+        computed = format!("{:x}", Sha256::digest(&bytes));
+        &computed
+    };
     #[cfg(any(
         feature = "perf_metrics",
         all(debug_assertions, feature = "trace_logs")
@@ -298,7 +307,7 @@ fn loaded_from_shared(
                 elapsed_us = started.elapsed().as_micros(),
                 "Book parsed"
             );
-            reflow::prepare(book, path, mtime, size)
+            reflow::prepare(book, path, mtime, size, content_digest)
         }
         Err(e) => error_book(format!("{} {e}", tr("error.open_failed"))),
     }

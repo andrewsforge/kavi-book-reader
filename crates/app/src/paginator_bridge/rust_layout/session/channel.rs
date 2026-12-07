@@ -54,6 +54,7 @@ struct Fit {
 
 #[derive(serde::Deserialize)]
 struct HostReply {
+    images_ready: bool,
     images: Vec<Row>,
     fits: Vec<Fit>,
     tables: Option<TableRequest>,
@@ -207,6 +208,7 @@ impl Channel {
             None => Vec::new(),
         };
         Ok(Hosted {
+            images_ready: reply.images_ready,
             images: reply.images,
             fits: reply
                 .fits
@@ -284,16 +286,35 @@ impl Channel {
         }
     }
 
+    /// Load the exact catalogue faces, or check that the bound objects remain loaded.
+    pub(super) async fn residual_faces(
+        &mut self,
+        proof: Option<&crate::fonts::proof::Proof>,
+        cancelled: &mut watch::Receiver<Option<Request>>,
+    ) -> Result<bool, Outcome> {
+        let faces = proof.map(crate::fonts::proof::Proof::faces);
+        self.send(
+            &json!({"op":"residual_faces","faces":faces}),
+            "Font proof send failed",
+        )?;
+        let value = self.receive(cancelled).await?;
+        if let Some(outcome) = failure(self.generation, "Font proof failed", &value) {
+            return Err(outcome);
+        }
+        Ok(value.get("bound").and_then(Value::as_bool) == Some(true))
+    }
+
     /// Measure new paragraph struts, the footer overhead and one unit batch.
     pub(super) async fn measure(
         &mut self,
         struts: &[Arc<UnitContext>],
         batch: Option<Value>,
+        capture: bool,
         cancelled: &mut watch::Receiver<Option<Request>>,
     ) -> Result<Primitives, Outcome> {
         let contexts: Vec<&UnitContext> = struts.iter().map(AsRef::as_ref).collect();
         self.send(
-            &json!({"op":"measure","struts":contexts,"batch":batch}),
+            &json!({"op":"measure","struts":contexts,"batch":batch,"capture":capture}),
             "Measurement send failed",
         )?;
         let value = self.receive(cancelled).await?;

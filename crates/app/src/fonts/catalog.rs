@@ -60,6 +60,7 @@ pub(super) struct Catalog {
     pub resources: BTreeMap<String, Resource>,
     pub css: String,
     pub revision: String,
+    pub native_inventory: Option<String>,
 }
 
 pub(super) fn hash(value: impl AsRef<[u8]>) -> String {
@@ -101,6 +102,33 @@ fn paths(root: &Path) -> Vec<PathBuf> {
     found
 }
 
+/// Every native-enumerated font contributes, even when it is unsupported by our picker.
+/// Directory fallback can still populate the picker but can never confer snapshot trust.
+#[cfg(target_os = "android")]
+fn inventory_revision(paths: &[String]) -> Option<String> {
+    use std::os::unix::fs::MetadataExt as _;
+    if paths.is_empty() {
+        return None;
+    }
+    let mut digest = Sha256::new();
+    for path in paths {
+        let file = std::fs::metadata(path).ok()?;
+        if !file.is_file() || file.len() == 0 {
+            return None;
+        }
+        digest.update(path.len().to_le_bytes());
+        digest.update(path.as_bytes());
+        digest.update(file.dev().to_le_bytes());
+        digest.update(file.ino().to_le_bytes());
+        digest.update(file.len().to_le_bytes());
+        digest.update(file.mtime().to_le_bytes());
+        digest.update(file.mtime_nsec().to_le_bytes());
+        digest.update(file.ctime().to_le_bytes());
+        digest.update(file.ctime_nsec().to_le_bytes());
+    }
+    Some(format!("{:x}", digest.finalize()))
+}
+
 /// Metadata-only discovery executes in the startup blocking worker.
 fn system_database(system_paths: Option<Vec<String>>) -> fontdb::Database {
     let mut db = fontdb::Database::new();
@@ -139,7 +167,12 @@ fn system_database(system_paths: Option<Vec<String>>) -> fontdb::Database {
 }
 
 pub(super) fn scan(system_paths: Option<Vec<String>>) -> Catalog {
+    #[cfg(target_os = "android")]
+    let native_inventory = system_paths.as_deref().and_then(inventory_revision);
+    #[cfg(not(target_os = "android"))]
+    let native_inventory = None;
     let mut catalog = Catalog {
+        native_inventory,
         families: Vec::new(),
         resources: BTreeMap::new(),
         css: String::new(),

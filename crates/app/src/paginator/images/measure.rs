@@ -76,8 +76,9 @@ macro_rules! script {
           if(table.images.length)tables.push({unit:node,original:null,wrap:ctx.wrap});
         });
       });
-      if(!await imageMetadata(owner,current,request.source,layoutImages(host))||!current())return null;
-      if(!await waitImages(layoutImages(host),current,owner)||!current())return null;
+      var resourceNodes=layoutImages(host);
+      if(!await imageMetadata(owner,current,request.source,resourceNodes)||!current())return null;
+      if(!await waitImages(resourceNodes,current,owner)||!current())return null;
       if(!await fitImageBatch(owner,current,pending,groups,tables,sz,fits))return null;
       var rows=pending.map(function(probe){
         (probe.images||[]).forEach(function(image){fits.set(Number(image.node.getAttribute('data-kavi-node')),{width:image.width,height:image.height});});
@@ -100,7 +101,14 @@ macro_rules! script {
           p.node.querySelectorAll('td,th').forEach(function(cell){state.cells.set(Number(cell.getAttribute('data-kavi-node')),cell);});
         });
       }
-      return {images:rows,fits:Array.from(fits,function(entry){return {element:entry[0],width:entry[1].width,height:entry[1].height};}),tables:tableRequest};
+      // Broken images still have their ordinary fallback geometry, but that transient
+      // result cannot bless all earlier page boundaries for a different process.
+      var imagesReady=!!surface||resourceNodes.every(function(node){
+        var intrinsic=imageIntrinsic(node);
+        return node.complete && node.naturalWidth>0 && node.naturalHeight>0 &&
+          intrinsic[0]===node.naturalWidth && intrinsic[1]===node.naturalHeight;
+      });
+      return {images_ready:imagesReady,images:rows,fits:Array.from(fits,function(entry){return {element:entry[0],width:entry[1].width,height:entry[1].height};}),tables:tableRequest};
     }finally{if(host&&!retained)host.remove();}
   }
   P.measureHosts=measureHosts;

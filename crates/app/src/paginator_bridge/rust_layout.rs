@@ -17,6 +17,7 @@ use request::Request;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Outcome {
+    SnapshotRejected,
     Superseded,
     Cancelled,
     Failed,
@@ -59,6 +60,7 @@ pub(super) fn use_worker(
                         Outcome::Superseded => "superseded",
                         Outcome::Cancelled => "cancelled",
                         Outcome::Failed => "failed",
+                        Outcome::SnapshotRejected => "snapshot_rejected",
                     },
                 });
                 // The accepted write finishes before the next request starts.
@@ -88,7 +90,7 @@ pub(super) fn use_worker(
                             requests.mark_changed();
                         }
                     }
-                    Outcome::Failed => {
+                    Outcome::Failed | Outcome::SnapshotRejected => {
                         if request.is_current(cfg, loaded, queue) {
                             let generation = request.generation;
                             let labels = serde_json::json!({"failed":crate::i18n::tr("reader.layout_failed"),"retry":crate::i18n::tr("reader.layout_retry")});

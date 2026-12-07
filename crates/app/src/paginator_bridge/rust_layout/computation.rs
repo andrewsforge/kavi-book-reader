@@ -1,5 +1,5 @@
-//! The serial native calculation of every reflow book, parked between encountered
-//! measurement requests and between presentation requests after verified EOF.
+//! One serial native page owner. On an intact trusted EOF snapshot it seeks the requested
+//! blocks; on a miss it advances the ordinary progressive cursor described below.
 //!
 //! One source traversal prepares encountered blocks and their referenced notes,
 //! measures only their supplied hosts, paragraph struts and missing complete
@@ -12,9 +12,12 @@ mod cache;
 mod check;
 mod measure;
 mod present;
+mod residual;
+mod snapshot;
+pub(super) use snapshot::Admission;
 
 use super::request::{Request, Saved, Want};
-use crate::pagination_cache::{Completed, Lookup, Measured};
+use crate::pagination_cache::Completed;
 use crate::reflow_resources::tables::Resolved;
 use ebook_engine::html::measurement::Host;
 use ebook_engine::html::units::UnitEmitter;
@@ -41,6 +44,7 @@ pub(super) struct Row {
 /// Host measurements of one batch: image rows, fitted image boxes by element
 /// and the natively resolved tables.
 pub(super) struct Hosted {
+    pub images_ready: bool,
     pub images: Vec<Row>,
     pub fits: Vec<(usize, [f32; 2])>,
     pub tables: Vec<Resolved>,
@@ -53,6 +57,8 @@ pub(super) struct Primitives {
     pub footer: f32,
     #[serde(default)]
     pub units: Option<UnitReply>,
+    /// Per-unit first-face indices, present only for a live residual seed.
+    pub faces: Option<Vec<Option<u16>>>,
 }
 
 /// Only the UI owner accesses Eval and accepts these calculation events.
@@ -66,6 +72,7 @@ pub(super) enum Event {
     Measure {
         struts: Vec<Arc<UnitContext>>,
         batch: Option<serde_json::Value>,
+        capture: bool,
         reply: oneshot::Sender<Result<Primitives, String>>,
     },
     /// Publish catalogue entries and prepared pages; `present` waits until the
@@ -75,9 +82,13 @@ pub(super) enum Event {
         present: bool,
         reply: oneshot::Sender<Result<bool, String>>,
     },
+    /// Confirm the already bound same-document face objects after residual measurement.
+    ConfirmFaces(oneshot::Sender<bool>),
+    /// A snapshot failed source-local reconstruction; restart with the ordinary owner.
+    RejectSnapshot,
     /// Verified EOF: the completed record and whether it must be written.
     Finished {
-        record: Completed,
+        record: Box<Completed>,
         signature: Option<String>,
         write: bool,
     },
@@ -89,6 +100,8 @@ pub(super) struct Frame {
     pub col_h: f32,
     pub root_size: f32,
     pub key: Option<String>,
+    pub trusted: bool,
+    pub proof: Option<crate::fonts::proof::Proof>,
 }
 
 /// What the page owner asked to present.
@@ -141,6 +154,10 @@ struct Layout<'a> {
     notes_seen: Vec<bool>,
     flow: Flow,
     origins: Vec<Origin>,
+    capture: Option<crate::pagination_cache::snapshot::Recipe>,
+    seed: Option<residual::Seed>,
+    verified_hosts: BTreeSet<crate::pagination_cache::snapshot::residual::BlockRef>,
+    restored: Option<snapshot::Restored>,
     cursor: Cursor,
     next: u32,
     body: u32,
@@ -174,9 +191,9 @@ fn scope_code(scope: Scope) -> u64 {
 pub(super) async fn compute(
     request: Request,
     families: [String; 4],
-    frame: Frame,
+    mut frame: Frame,
     start: Start,
-    lookup: Lookup<Completed>,
+    admission: Admission,
     events: mpsc::Sender<Event>,
     mut wants: watch::Receiver<Option<Want>>,
 ) -> Result<(), String> {
@@ -219,6 +236,10 @@ pub(super) async fn compute(
         entries: reflow.toc.len(),
     });
     let mut layout = Layout {
+        capture: None,
+        seed: frame.proof.take().map(residual::Seed::new),
+        verified_hosts: BTreeSet::new(),
+        restored: None,
         request: &request,
         index,
         emitter,
@@ -254,7 +275,18 @@ pub(super) async fn compute(
         requests: 0,
         bytes: 0,
     };
-    let mut candidate = cache::Candidate::new(lookup);
+    let (mut candidate, mut signature) = layout.begin(admission, &events).await?;
+    if layout.restored.is_none()
+        && candidate.writable()
+        && (layout.frame.trusted || layout.seed.is_some())
+    {
+        layout.capture = Some(crate::pagination_cache::snapshot::Recipe {
+            notes: vec![None; reflow.doc.notes.len()],
+            ..Default::default()
+        });
+    } else {
+        layout.seed = None;
+    }
     let mut target = Some(match start {
         Start::Opening(saved) => Target::Restore(Restore::new(
             saved.page,
@@ -275,8 +307,7 @@ pub(super) async fn compute(
     let mut opening = None;
     // Request number of the current target; 0 is the opening intent.
     let mut seq = 0;
-    let mut signature: Option<String> = None;
-    let mut finished = false;
+    let mut finished = layout.restored.is_some();
     let mut completed = false;
     let mut woken = false;
     let mut announced = std::time::Instant::now();
@@ -363,15 +394,42 @@ pub(super) async fn compute(
                 );
             }
             let same = candidate.settle(request.generation, &measured, layout.cursor.pages());
-            let record = Completed {
+            let residual = layout.capture.as_ref().and_then(|_| {
+                layout
+                    .seed
+                    .take()?
+                    .finish(&measured, layout.struts.len(), &layout.fits)
+            });
+            #[cfg(feature = "perf_metrics")]
+            if let Some(witness) = &residual {
+                crate::perf_metrics::record(crate::perf_metrics::Event::LayoutResidual {
+                    generation: request.generation,
+                    outcome: "captured",
+                    duration_us: None,
+                    units: witness.units.len(),
+                    struts: witness.struts.len(),
+                    hosts: witness.hosts.len(),
+                });
+            }
+            // Do not replace an earlier sound snapshot with transient broken-image geometry.
+            let write = candidate.writable()
+                && (!same || residual.is_some())
+                && (!layout.frame.trusted || layout.capture.is_some());
+            let recipe = layout
+                .capture
+                .take()
+                .filter(|_| layout.frame.trusted || residual.is_some());
+            let record = Box::new(Completed {
                 pages: layout.cursor.pages().to_vec(),
                 measured,
-            };
+                recipe,
+                residual,
+            });
             events
                 .send(Event::Finished {
                     record,
                     signature: signature.clone(),
-                    write: candidate.writable() && !same,
+                    write,
                 })
                 .await
                 .map_err(|_| "Layout owner closed")?;
@@ -390,7 +448,7 @@ pub(super) async fn compute(
                 // Known note content can remain undisplayed at verified EOF.
                 let rejected = seq;
                 target = if layout.presented.is_none() {
-                    opening.take()
+                    opening.take().or(Some(Target::Page(0)))
                 } else {
                     None
                 };
@@ -501,7 +559,17 @@ impl Layout<'_> {
                     return None;
                 }
             }
-            Target::Address(address) => self.request.catalogue.read().await.page(*address)?,
+            Target::Address(address) => {
+                if let Some(staged) = self
+                    .restored
+                    .as_ref()
+                    .and_then(|record| record.staged.as_ref())
+                {
+                    staged.page(*address)?
+                } else {
+                    self.request.catalogue.read().await.page(*address)?
+                }
+            }
         };
         let spread = page - page % self.columns;
         let ready = (spread..spread + self.columns).all(|index| {
@@ -511,39 +579,5 @@ impl Layout<'_> {
             )
         });
         ready.then_some(page)
-    }
-
-    /// Every measured input of the completed calculation.
-    fn measured(&self) -> Measured {
-        use std::hash::{Hash, Hasher};
-        let mut struts: Vec<_> = self.struts.iter().collect();
-        struts.sort_by(|left, right| left.0.ancestors.cmp(&right.0.ancestors));
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        for (context, strut) in struts {
-            context.hash(&mut hasher);
-            strut.ascent.to_bits().hash(&mut hasher);
-            strut.descent.to_bits().hash(&mut hasher);
-        }
-        self.footer.map(f32::to_bits).hash(&mut hasher);
-        let mut images: Vec<_> = self
-            .images
-            .iter()
-            .map(|row| (row.note, row.element, row.width, row.above, row.below))
-            .collect();
-        images.sort_by_key(|row| (row.0, row.1));
-        let mut tables: Vec<_> = self
-            .tables
-            .iter()
-            .map(|table| table.geometry.clone())
-            .collect();
-        tables.sort_by_key(|table| (table.block, table.atom));
-        Measured {
-            root_size: self.frame.root_size,
-            units: self.metrics.len(),
-            unit_digest: self.metrics.digest(),
-            strut_digest: hasher.finish(),
-            images,
-            tables,
-        }
     }
 }

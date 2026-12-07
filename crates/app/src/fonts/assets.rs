@@ -105,6 +105,9 @@ pub fn font_asset_response(url_path: &str) -> Option<(&'static str, Vec<u8>)> {
         },
     });
     let bytes = bytes?;
+    // Keep the evidence of this exact reply for the residual font proof.
+    // The reply itself never depends on the evidence state.
+    super::proof::replied(key, &bytes);
     Some((
         if bytes.starts_with(b"OTTO") {
             "font/otf"
@@ -115,7 +118,7 @@ pub fn font_asset_response(url_path: &str) -> Option<(&'static str, Vec<u8>)> {
     ))
 }
 
-fn read_resource(resource: &Resource) -> Option<Vec<u8>> {
+pub(super) fn read_resource(resource: &Resource) -> Option<Vec<u8>> {
     Some(match resource {
         Resource::Embedded(bytes) => bytes.to_vec(),
         Resource::File {

@@ -32,7 +32,7 @@ macro_rules! script {
     return JSON.stringify(values);
   }
   // The page host's source identity, geometry and opening intent own one layout.
-  window.kaviBeginRustLayout=function(id,px,two,sourceId){
+  window.kaviBeginRustLayout=function(id,px,two,sourceId,restart){
     var pg=document.getElementById('kavi-pages');
     if(window.__kaviPag!==P || P.fixed || window.__kaviRustRequest!==id || !pg){ return null; }
     if(P.layoutSettling || !visibleLayout(pg) || pagesEl!==pg || P.px!==px || P.two!==two || hostSource(pg)!==sourceId){ return null; }
@@ -40,9 +40,13 @@ macro_rules! script {
     var intent=openingIntent(pg,sourceId);
     if(intent){ token.opening=intent; }
     else if(P.origin && P.origin.source===sourceId){ token.target=P.origin.address; }
+    if(restart){
+      P.rustWaiting=true; P.shown=null; pg.replaceChildren(); showWarmOverlay();
+    }
     P.rustTicket={token:token,pages:pg,shape:rustLayoutShape(pg,px,two)};
     P.native={token:token,pages:new Map(),starts:[],notes:[],count:0,done:false,total:null,sig:null,tocDelta:Object.create(null),tocReset:true};
     P.done=false; P.layoutSig=null;
+    if(restart)presentationChanged();
     return token;
   };
   window.kaviRustLayoutOwned=function(token){

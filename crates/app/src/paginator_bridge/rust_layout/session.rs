@@ -1,7 +1,7 @@
 //! UI-side ownership of one streaming calculation and its measurement channel.
 //!
 //! The session captures the page host's geometry and the position to present,
-//! looks up the completed-result candidate, runs the calculation and serves its
+//! looks up the completed result, admits direct restoration or ordinary calculation, and serves its
 //! measurement and publication events. After verified EOF it stays open for
 //! presentation requests until a newer request, source or geometry supersedes it.
 
@@ -11,8 +11,9 @@
 )]
 
 mod channel;
+mod restore;
 
-use super::computation::{self, Event, Frame, Start};
+use super::computation::{self, Event, Start};
 use super::request::{Geometry, LayoutQueue, Request};
 use super::{supersession, trace_failure, Outcome};
 use crate::book_loader::LoadedBook;
@@ -26,6 +27,7 @@ use tokio::sync::{mpsc, watch};
 #[derive(Default)]
 pub(super) struct CacheSlot {
     key: Option<String>,
+    residual_key: Option<String>,
     pub write: Option<pagination_cache::Write>,
 }
 
@@ -90,18 +92,59 @@ fn geometry(request: &Request, value: &serde_json::Value) -> Result<Geometry, Ou
 /// Own one layout request until it is superseded, cancelled or failed.
 /// An accepted completed result leaves its write in `slot` when the session
 /// ends before the write does.
+pub(super) async fn run(
+    request: &Request,
+    cfg: ReadSignal<Settings>,
+    loaded: Signal<LoadedBook>,
+    queue: Signal<LayoutQueue>,
+    layout_sig: Signal<Option<String>>,
+    slot: &mut CacheSlot,
+) -> Outcome {
+    let fence = queue.peek().sender.subscribe();
+    let start = SessionStart {
+        restart: false,
+        cancelled: fence.clone(),
+    };
+    let outcome = run_once(request, cfg, loaded, queue, layout_sig, slot, start).await;
+    if matches!(outcome, Outcome::SnapshotRejected) && request.is_current(cfg, loaded, queue) {
+        // Observe an invalidation that arrived while the rejected worker joined.
+        if fence.has_changed().unwrap_or(true) {
+            return supersession(request, cfg, loaded, queue);
+        }
+        let retry = SessionStart {
+            restart: true,
+            cancelled: fence,
+        };
+        run_once(request, cfg, loaded, queue, layout_sig, slot, retry).await
+    } else {
+        outcome
+    }
+}
+
+struct SessionStart {
+    restart: bool,
+    cancelled: watch::Receiver<Option<Request>>,
+}
+
 #[allow(
     clippy::too_many_lines,
-    reason = "one linear session: capture, lookup, calculation and event service"
+    reason = "One serial geometry/lookup/calculation and presentation owner"
 )]
-pub(super) async fn run(
+async fn run_once(
     request: &Request,
     cfg: ReadSignal<Settings>,
     loaded: Signal<LoadedBook>,
     queue: Signal<LayoutQueue>,
     mut layout_sig: Signal<Option<String>>,
     slot: &mut CacheSlot,
+    SessionStart {
+        restart,
+        mut cancelled,
+    }: SessionStart,
 ) -> Outcome {
+    if cancelled.has_changed().unwrap_or(true) {
+        return supersession(request, cfg, loaded, queue);
+    }
     let settings = &request.settings;
     let families = [
         fonts::stack(&settings.font_body),
@@ -122,12 +165,14 @@ pub(super) async fn run(
     if layout_sig.peek().is_some() {
         layout_sig.set(None);
     }
-    let mut cancelled = queue.peek().sender.subscribe();
     let (wants, wanted) = watch::channel(None);
     // A relayout can reuse the request generation, never its previous ranges.
     *request.catalogue.write().await = ebook_engine::locator::pages::Catalogue::default();
-    let mut channel =
-        channel::Channel::new(document::eval(&request.operation_script()), request, wants);
+    let mut channel = channel::Channel::new(
+        document::eval(&request.operation_script(restart)),
+        request,
+        wants,
+    );
     let opened = pagination_cache::open();
     let mut watcher = cancelled.clone();
     let (opened, captured) = tokio::join!(opened, channel.receive(&mut watcher));
@@ -146,45 +191,71 @@ pub(super) async fn run(
         width: geometry.col_w,
         height: geometry.col_h,
     });
-    // Canonical geometry and root style complete the key; the candidate is looked
-    // up before any book text, image or table is measured.
-    slot.key = request.cache_path.as_ref().map(|path| {
-        pagination_cache::native_key(
-            path,
-            request.mtime,
-            request.size,
-            &families,
-            settings,
-            [geometry.col_w, geometry.col_h, geometry.root_size],
-        )
-    });
-    let candidate = match (&slot.key, opened) {
-        (Some(key), Ok(true)) => {
-            pagination_cache::load(key.clone(), pagination_cache::Completed::is_valid).await
+    // Look up completed results before measuring any book text, image or table.
+    let attempt = if restart {
+        restore::Attempt::Retry {
+            reseed: slot.residual_key.is_some(),
         }
-        _ => pagination_cache::Lookup::Unavailable,
+    } else {
+        restore::Attempt::Open
     };
-    #[cfg(all(debug_assertions, feature = "trace_logs"))]
-    tracing::trace!(generation = request.generation, key = ?slot.key, outcome = candidate.label(),
-        opening = ?geometry.opening, target = ?geometry.target, "Completed result lookup");
+    let admitted = restore::admit(
+        request,
+        &geometry,
+        &families,
+        matches!(opened, Ok(true)),
+        attempt,
+        &mut channel,
+        &mut cancelled.clone(),
+    )
+    .await;
     if !request.is_current(cfg, loaded, queue) {
         return Outcome::Cancelled;
+    }
+    let (frame, admission, residual_key) = match admitted {
+        Ok(result) => result,
+        Err(Outcome::Superseded) => return supersession(request, cfg, loaded, queue),
+        Err(outcome) => return outcome,
+    };
+    slot.key.clone_from(&frame.key);
+    slot.residual_key = residual_key;
+    #[cfg(feature = "perf_metrics")]
+    {
+        let (outcome, pages) = match &admission {
+            _ if restart => ("retry", 0),
+            computation::Admission::Direct(snapshot) => ("candidate", snapshot.pages.len()),
+            computation::Admission::VerifyResidual { snapshot, .. } => {
+                ("residual_candidate", snapshot.pages.len())
+            }
+            computation::Admission::Ordinary(pagination_cache::Lookup::Unavailable) => {
+                ("unavailable", 0)
+            }
+            computation::Admission::Ordinary(pagination_cache::Lookup::Corrupt) => ("invalid", 0),
+            computation::Admission::Ordinary(pagination_cache::Lookup::Missing) => ("miss", 0),
+            computation::Admission::Ordinary(pagination_cache::Lookup::Hit(_)) => ("untrusted", 0),
+        };
+        crate::perf_metrics::record(crate::perf_metrics::Event::LayoutSnapshot {
+            generation: request.generation,
+            outcome,
+            pages,
+        });
     }
     let start = match (geometry.opening, geometry.target) {
         (Some(saved), _) => Start::Opening(saved),
         (None, Some(address)) => Start::Address(address),
         (None, None) => Start::Page(0),
     };
-    let frame = Frame {
-        col_w: geometry.col_w,
-        col_h: geometry.col_h,
-        root_size: geometry.root_size,
-        key: slot.key.clone(),
-    };
+    // A channel failure can preempt the worker's own rejection message. An
+    // admitted snapshot gets at most one ordinary retry; supersession never retries it.
+    let snapshot = !matches!(admission, computation::Admission::Ordinary(_));
+    let mut verification = matches!(admission, computation::Admission::VerifyResidual { .. })
+        .then(|| tokio::time::Instant::now() + std::time::Duration::from_secs(5));
+    #[cfg(feature = "perf_metrics")]
+    let mut timed_out = false;
     let (events, mut receiver) = mpsc::channel(1);
     let input = request.clone();
     let mut worker = Some(tokio::spawn(async move {
-        computation::compute(input, families, frame, start, candidate, events, wanted).await
+        computation::compute(input, families, frame, start, admission, events, wanted).await
     }));
     let size = [geometry.col_w, geometry.col_h];
     let outcome = loop {
@@ -192,6 +263,15 @@ pub(super) async fn run(
         tokio::select! {
             biased;
             _ = cancelled.changed() => break supersession(request, cfg, loaded, queue),
+            () = async {
+                if let Some(deadline) = verification {
+                    tokio::time::sleep_until(deadline).await;
+                }
+            }, if verification.is_some() => {
+                #[cfg(feature = "perf_metrics")]
+                { timed_out = true; }
+                break Outcome::Failed;
+            },
             written = async {
                 match slot.write.as_mut() {
                     Some(write) => write.await,
@@ -226,11 +306,25 @@ pub(super) async fn run(
                 if !request.is_current(cfg, loaded, queue) {
                     break Outcome::Cancelled;
                 }
-                if let Err(outcome) = handle(request, &mut channel, event, size, &mut watcher, slot, layout_sig).await {
+                let confirmed = matches!(event, Event::ConfirmFaces(_));
+                let delivery = handle(request, &mut channel, event, size, &mut watcher, slot, layout_sig);
+                let handled = if let Some(deadline) = verification {
+                    tokio::time::timeout_at(deadline, delivery).await.unwrap_or_else(|_| {
+                        #[cfg(feature = "perf_metrics")]
+                        { timed_out = true; }
+                        Err(Outcome::Failed)
+                    })
+                } else {
+                    delivery.await
+                };
+                if let Err(outcome) = handled {
                     break match outcome {
                         Outcome::Superseded => supersession(request, cfg, loaded, queue),
                         outcome => outcome,
                     };
+                }
+                if confirmed {
+                    verification = None;
                 }
             },
             message = channel.receive(&mut watcher) => match message {
@@ -248,6 +342,7 @@ pub(super) async fn run(
             },
         }
     };
+    receiver.close();
     if let Some(handle) = worker {
         handle.abort();
         if let Err(error) = handle.await {
@@ -260,7 +355,21 @@ pub(super) async fn run(
             }
         }
     }
-    outcome
+    if snapshot && matches!(outcome, Outcome::Failed) {
+        #[cfg(feature = "perf_metrics")]
+        crate::perf_metrics::record(crate::perf_metrics::Event::LayoutSnapshot {
+            generation: request.generation,
+            outcome: if timed_out {
+                "residual_timeout"
+            } else {
+                "invalid"
+            },
+            pages: 0,
+        });
+        Outcome::SnapshotRejected
+    } else {
+        outcome
+    }
 }
 
 async fn publish(
@@ -280,7 +389,19 @@ async fn publish(
     );
     #[cfg(all(debug_assertions, feature = "trace_logs"))]
     let started = std::time::Instant::now();
-    let accepted = channel.pages(packet, cancelled).await?;
+    let restored = packet.get("snapshot").and_then(serde_json::Value::as_bool) == Some(true);
+    let accepted = match channel.pages(packet, cancelled).await {
+        Ok(false) | Err(Outcome::Failed) if restored => {
+            #[cfg(feature = "perf_metrics")]
+            crate::perf_metrics::record(crate::perf_metrics::Event::LayoutSnapshot {
+                generation: request.generation,
+                outcome: "invalid",
+                pages: 0,
+            });
+            return Err(Outcome::SnapshotRejected);
+        }
+        other => other?,
+    };
     if !accepted {
         trace_failure(
             request.generation,
@@ -344,6 +465,7 @@ async fn handle(
         Event::Measure {
             struts,
             batch,
+            capture,
             reply,
         } => {
             #[cfg(all(debug_assertions, feature = "trace_logs"))]
@@ -354,7 +476,7 @@ async fn handle(
                     .and_then(|batch| batch["inputs"].as_array())
                     .map_or(0, Vec::len),
             );
-            let primitives = channel.measure(&struts, batch, cancelled).await?;
+            let primitives = channel.measure(&struts, batch, capture, cancelled).await?;
             #[cfg(all(debug_assertions, feature = "trace_logs"))]
             tracing::trace!(
                 generation = request.generation,
@@ -373,6 +495,19 @@ async fn handle(
             publish(request, channel, packet, present, cancelled).await?;
             reply.send(Ok(true)).is_ok()
         }
+        Event::ConfirmFaces(reply) => {
+            let bound = channel.residual_faces(None, cancelled).await?;
+            reply.send(bound).is_ok()
+        }
+        Event::RejectSnapshot => {
+            #[cfg(feature = "perf_metrics")]
+            crate::perf_metrics::record(crate::perf_metrics::Event::LayoutSnapshot {
+                generation: request.generation,
+                outcome: "invalid",
+                pages: 0,
+            });
+            return Err(Outcome::SnapshotRejected);
+        }
         Event::Finished {
             record,
             signature,
@@ -380,8 +515,19 @@ async fn handle(
         } => {
             // The accepted result keeps its captured key; the write never gates
             // presentation and is awaited by this session or the serial owner.
-            if let (true, Some(key)) = (write, slot.key.clone()) {
-                slot.write = Some(pagination_cache::store(key, record));
+            let key = if record.residual.is_some() {
+                &slot.residual_key
+            } else {
+                &slot.key
+            };
+            if let (true, Some(key)) = (write, key.clone()) {
+                let write = pagination_cache::store(
+                    key,
+                    *record,
+                    #[cfg(feature = "perf_metrics")]
+                    request.generation,
+                );
+                slot.write = Some(write);
             }
             layout_sig.set(signature);
             #[cfg(feature = "perf_metrics")]

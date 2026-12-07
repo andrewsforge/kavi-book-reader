@@ -36,7 +36,7 @@ use paragraph::break_para;
 /// margins), to the parsed block/atom structure fed into layout, to the
 /// measured font metrics that drive line breaking (glyph widths, line step),
 /// or to the rendering semantics of the delivered page/slot data.
-pub const LAYOUT_VERSION: u32 = 63;
+pub const LAYOUT_VERSION: u32 = 64;
 
 /// Layout parameters (parity with CSS `.page`).
 #[derive(Clone, Copy, Debug, PartialEq)]
